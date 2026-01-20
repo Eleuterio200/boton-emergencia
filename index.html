@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Plataforma de Alertas - Chilpancingo</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/> 
+
+  <!-- Firebase v9 compat + Firestore -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      --primary: #5E3AED;
+      --primary-dark: #4a2fc1;
+      --danger: #E84343;
+      --warning: #FDCB6E;
+      --info: #0984E3;
+      --success: #00B894;
+      --dark: #2D3436;
+      --gray: #636E72;
+      --light: #F8F9FA;
+      --border: #E9ECEF;
+      --shadow: 0 8px 25px rgba(0,0,0,0.08);
+      --shadow-hover: 0 12px 35px rgba(0,0,0,0.12);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+      color: var(--dark);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container { max-width: 1400px; margin: 0 auto; }
+    .page { background: white; border-radius: 24px; box-shadow: var(--shadow); overflow: hidden; position: relative; }
+
+    .header {
+      background: linear-gradient(135deg, var(--primary), #7C5EFF);
+      color: white; padding: 32px; text-align: center; position: relative;
+    }
+    .header h1 { font-size: 2.1rem; font-weight: 700; margin: 0; letter-spacing: -0.5px; }
+    .header p { opacity: 0.9; margin-top: 8px; font-size: 1.1rem; }
+
+    .logout-btn {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: rgba(255,255,255,0.2);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: all 0.3s;
+    }
+    .logout-btn:hover { background: rgba(255,255,255,0.3); transform: translateY(-2px); }
+
+    .tabs {
+      display: flex; background: #f1f3f5; border-bottom: 1px solid var(--border);
+      overflow-x: auto; white-space: nowrap;
+    }
+    .tab-btn {
+      padding: 18px 32px; background: none; border: none; font-weight: 600;
+      color: var(--gray); cursor: pointer; display: flex; align-items: center; gap: 10px;
+      position: relative; transition: all 0.3s;
+    }
+    .tab-btn::after {
+      content: ''; position: absolute; bottom: 0; left: 50%; width: 0; height: 4px;
+      background: var(--primary); transition: all 0.3s; transform: translateX(-50%);
+    }
+    .tab-btn.active { color: var(--primary); background: white; }
+    .tab-btn.active::after { width: 80%; }
+
+    .tab-content { display: none; padding: 40px; animation: fadeIn 0.4s; }
+    .tab-content.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    .card {
+      background: white; border-radius: 20px; padding: 28px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.06); border: 1px solid var(--border);
+    }
+    .content { display: flex; gap: 32px; flex-wrap: wrap; }
+
+    .map-container { height: 560px; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); }
+
+    .alert-item {
+      display: flex; align-items: center; padding: 18px; margin: 10px 0;
+      background: #f8f9ff; border-radius: 16px; border: 1px solid #e0e6ff;
+      transition: all 0.3s; cursor: pointer;
+    }
+    .alert-item:hover {
+      transform: translateY(-4px); box-shadow: var(--shadow-hover); background: white;
+    }
+    .alert-item.selected {
+      background: #e0ddff !important;
+      border-color: var(--primary); box-shadow: var(--shadow-hover);
+    }
+
+    .alert-icon {
+      width: 50px; height: 50px; border-radius: 50%; display: flex;
+      align-items: center; justify-content: center; font-size: 1.4rem; color: white;
+      margin-right: 18px; flex-shrink: 0; transition: all 0.3s;
+    }
+
+    .priority {
+      margin-left: auto; padding: 10px 20px; border-radius: 30px;
+      font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .priority.recibida    { background: #ffebee; color: var(--danger); }
+    .priority.atendida    { background: #fff3e0; color: #e67e22; }
+    .priority.finalizada  { background: #e8f5e8; color: var(--success); }
+
+    .input-style {
+      width: 100%; padding: 14px; border: 1px solid var(--border);
+      border-radius: 12px; font-size: 1rem; margin-top: 8px;
+      transition: all 0.2s;
+    }
+    .input-style:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(94,58,237,0.15); }
+
+    .admin-nav {
+      display: flex; gap: 16px; margin-bottom: 28px; flex-wrap: wrap;
+    }
+    .admin-btn {
+      padding: 12px 24px; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--light); font-weight: 600; cursor: pointer; transition: all 0.3s;
+    }
+    .admin-btn.active, .admin-btn:hover {
+      background: var(--primary); color: white; border-color: var(--primary); transform: translateY(-2px);
+    }
+    .admin-section { display: none; margin-top: 24px; }
+    .admin-section.active { display: block; }
+
+    .btn-primary {
+      background: var(--primary); color: white; border: none; padding: 14px 28px;
+      border-radius: 12px; font-weight: 600; cursor: pointer; margin-top: 20px;
+      transition: all 0.3s;
+    }
+    .btn-primary:hover { background: var(--primary-dark); transform: translateY(-2px); box-shadow: var(--shadow); }
+
+    .list-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px; border: 1px solid var(--border); border-radius: 12px;
+      margin-bottom: 12px; background: #f8f9ff;
+    }
+    .list-item .actions button {
+      background: none; border: none; font-size: 1.3rem; cursor: pointer; margin-left: 12px; color: #e74c3c;
+    }
+
+    .supervisor-item, .button-item, .unit-item {
+      background: #f8f9ff;
+      border: 1px solid #e0e6ff;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      transition: all 0.3s;
+      border-left: 4px solid #e0e6ff;
+    }
+    .supervisor-item:hover, .button-item:hover, .unit-item:hover {
+      box-shadow: var(--shadow-hover);
+      border-left-color: var(--primary);
+    }
+    .supervisor-item strong, .button-item strong, .unit-item strong { color: var(--primary); }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+    
+    @keyframes real-pulse {
+      0% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(0, 184, 148, 0.7);
+      }
+      70% {
+        transform: scale(1);
+        box-shadow: 0 0 0 10px rgba(0, 184, 148, 0);
+      }
+      100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(0, 184, 148, 0);
+      }
+    }
+    
+    @keyframes real-pulse-danger {
+      0% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(232, 67, 67, 0.7);
+      }
+      70% {
+        transform: scale(1);
+        box-shadow: 0 0 0 10px rgba(232, 67, 67, 0);
+      }
+      100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(232, 67, 67, 0);
+      }
+    }
+    
+    .marker-pulse { animation: pulse 2s infinite ease-in-out; }
+
+    .custom-div-icon { background: transparent; border: none; }
+
+    .edit-btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: all 0.3s;
+    }
+    
+    .delete-btn {
+      background: var(--danger);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: all 0.3s;
+    }
+    
+    .edit-btn:hover, .delete-btn:hover {
+      opacity: 0.9;
+      transform: translateY(-2px);
+    }
+
+    .active-pulse {
+      animation: real-pulse 2s infinite;
+    }
+    
+    .inactive-pulse {
+      animation: real-pulse-danger 2s infinite;
+    }
+
+    @media (min-width: 993px) {
+      .recent-alerts { flex: 1; max-width: 460px; }
+      .sidebar { flex: 2; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="page">
+    <div class="header">
+      <h1>Plataforma de Alertas</h1>
+      <p>Sistema de Monitoreo en Tiempo Real • Chilpancingo, Guerrero</p>
+      <button id="logout-btn" class="logout-btn">Cerrar Sesión</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="monitor">Monitoreo</button>
+      <button class="tab-btn" data-tab="admin">Administración</button>
+    </div>
+
+    <!-- MONITOREO -->
+    <div id="monitor" class="tab-content active">
+      <div class="content">
+        <div class="recent-alerts card">
+          <h3>Alertas Recientes</h3>
+          <div style="margin-bottom: 16px;">
+            <label for="alert-filter">Filtrar por:</label>
+            <select id="alert-filter" class="input-style" style="width: auto; margin-left: 10px;">
+              <option value="all">Todas</option>
+              <option value="week">Última Semana</option>
+              <option value="month">Último Mes</option>
+            </select>
+          </div>
+          <div id="alerts-list" style="max-height: 520px; overflow-y: auto; padding-right: 8px;"></div>
+        </div>
+
+        <div class="sidebar">
+          <div class="card">
+            <h3 style="margin-bottom: 16px;">Centro de Monitoreo</h3>
+            <div class="map-container">
+              <div id="map" style="width: 100%; height: 100%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMINISTRACIÓN -->
+    <div id="admin" class="tab-content">
+      <div class="card">
+        <h2 style="margin-bottom: 10px;">PANEL DE ADMINISTRACIÓN</h2>
+
+        <div class="admin-nav">
+          <button class="admin-btn active" data-section="supervisor">Supervisores</button>
+          <button class="admin-btn" data-section="buttons">Registro de Botones</button>
+          <button class="admin-btn" data-section="units">Registro de Unidades</button>
+        </div>
+
+        <!-- Supervisores -->
+        <div id="supervisor" class="admin-section active">
+          <h3>Dar de Alta Supervisores</h3>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+            <div><label>Nombre Completo</label><input type="text" id="op-name" class="input-style" placeholder="Juan Pérez Gómez"></div>
+            <div><label>Correo Electrónico</label><input type="email" id="op-email" class="input-style" placeholder="juan@alertas.gob.mx"></div>
+            <div><label>Teléfono</label><input type="tel" id="op-phone" class="input-style" placeholder="747 123 4567"></div>
+            <div><label>Contraseña</label><input type="password" id="op-password" class="input-style" placeholder="Mínimo 6 caracteres"></div>
+            <div><label>Confirmar Contraseña</label><input type="password" id="op-confirm-password" class="input-style"></div>
+            <div><label>Rol</label>
+              <select id="op-role" class="input-style">
+                <option value="admin">Administrador</option>
+                <option value="operador">Operador</option>
+              </select>
+            </div>
+          </div>
+          <button id="op-register-btn" class="btn-primary">Registrar Supervisor</button>
+
+          <h4 style="margin-top: 40px;">Supervisores Registrados</h4>
+          <div id="operators-list"></div>
+        </div>
+
+        <!-- Registro de Botones -->
+        <div id="buttons" class="admin-section">
+          <h3>Registro de Botones de Pánico</h3>
+          <p style="color: #666; margin-bottom: 20px;">
+            Registra un botón de emergencia para el sistema de alertas
+          </p>
+          
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px;">
+            <div>
+              <label>ID del Botón *</label>
+              <input type="text" id="btn-id" class="input-style" placeholder="BTN-001" required>
+              <small style="color: #999;">ID único del botón físico</small>
+            </div>
+            <div>
+              <label>Nombre/Descripción</label>
+              <input type="text" id="btn-desc" class="input-style" placeholder="Ej: Botón principal del sistema">
+            </div>
+            <div>
+              <label>Estado Operativo</label>
+              <select id="btn-status" class="input-style">
+                <option value="activo">Activo</option>
+                <option value="inactivo">Inactivo</option>
+                <option value="mantenimiento">En Mantenimiento</option>
+              </select>
+            </div>
+          </div>
+          <button id="btn-register-btn" class="btn-primary">Registrar Botón</button>
+          <div id="buttons-list" style="margin-top: 30px;"></div>
+        </div>
+
+        <!-- Registro de Unidades - SIMPLIFICADO -->
+        <div id="units" class="admin-section">
+          <h3>Registro de Unidades Móviles</h3>
+          <p style="color: #666; margin-bottom: 20px;">
+            Registra las unidades móviles y asigna un botón al momento
+          </p>
+          
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px;">
+            <div>
+              <label>Placa *</label>
+              <input type="text" id="unit-placa" class="input-style" placeholder="GRO-123-A" required>
+              <small style="color: #999;">Número de placa de la unidad</small>
+            </div>
+            <div>
+              <label>Número Económico *</label>
+              <input type="text" id="unit-num" class="input-style" placeholder="U-045" required>
+              <small style="color: #999;">Número interno de la unidad</small>
+            </div>
+            <div>
+              <label>Ruta / Línea *</label>
+              <input type="text" id="unit-ruta" class="input-style" placeholder="Ruta Centro - Norte" required>
+            </div>
+            <div>
+              <label>Asignar Botón *</label>
+              <select id="unit-boton" class="input-style">
+                <option value="">Seleccionar botón...</option>
+              </select>
+              <small style="color: #999;">Botones activos disponibles</small>
+            </div>
+          </div>
+          <button id="unit-register-btn" class="btn-primary">Registrar Unidad con Botón</button>
+          <div id="units-list" style="margin-top: 30px;"></div>
+        </div>
+
+        <!-- Dispositivos GPS -->
+        <div id="devices" class="admin-section">
+          <h3>Dispositivos GPS</h3>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:24px;">
+            <div class="card" style="padding:20px;">
+              <h4 style="margin-bottom:12px;">Vehículo</h4>
+              <p><strong>N° Placa:</strong> OQU82JNU</p>
+              <p><strong>N° Económico:</strong> OJWMW10</p>
+              <p><strong>Ruta:</strong> Centro - Norte</p>
+              <div style="margin-top:20px; padding:16px; background:#f8f9ff; border-radius:12px; border:1px solid #e0e6ff;">
+                <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+                  <i class="fas fa-microchip" style="font-size:1.4rem; color:var(--primary);"></i>
+                  <div>
+                    <strong>Dispositivo:</strong> wireless-tracker-1-heltec<br>
+                    <span style="font-size:0.9rem; color:#555;">Marca: Heltec</span>
+                  </div>
+                </div>
+                <p><strong>AppEui:</strong> 6DC4FFF6B8AA0001</p>
+                <p><strong>DevEui:</strong> 70B3D57ED08000A1</p>
+              </div>
+            </div>
+
+            <div class="card" style="padding:20px;">
+              <h4 style="margin-bottom:12px;">Vehículo</h4>
+              <p><strong>N° Placa:</strong> 95XIX540GB</p>
+              <p><strong>N° Económico:</strong> PPG001</p>
+              <p><strong>Ruta:</strong> Sur - Oriente</p>
+              <div style="margin-top:20px; padding:16px; background:#f8f9ff; border-radius:12px; border:1px solid #e0e6ff;">
+                <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+                  <i class="fas fa-broadcast-tower" style="font-size:1.4rem; color:var(--success);"></i>
+                  <div>
+                    <strong>Dispositivo:</strong> T-Beam<br>
+                    <span style="font-size:0.9rem; color:#555;">Marca: Lilygo</span>
+                  </div>
+                </div>
+                <p><strong>AppEui:</strong> FE89567ED2800001</p>
+                <p><strong>DevEui:</strong> 5083D57ED0800081</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyDqfop-ABy2DLZG3WOrF4nbCN9kJylKL2o",
+    authDomain: "boton-de-emergencia-eda6d.firebaseapp.com",
+    databaseURL: "https://boton-de-emergencia-eda6d-default-rtdb.firebaseio.com",
+    projectId: "boton-de-emergencia-eda6d",
+    storageBucket: "boton-de-emergencia-eda6d.firebasestorage.app",
+    messagingSenderId: "137883441226",
+    appId: "1:137883441226:web:1950c9c024c675d726eeb3",
+    measurementId: "G-GGBWWZW5BD"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const rtdb = firebase.database();  // Realtime Database para alertas
+  const firestore = firebase.firestore();  // Firestore para datos
+
+  // Variables globales
+  let currentMarker = null;
+  let editingUnit = null;
+  let editingOperator = null;
+  let editingButton = null;
+  let allAlerts = []; // Almacenar todas las alertas
+
+  // Cerrar sesión
+  document.getElementById('logout-btn').addEventListener('click', () => {
+    auth.signOut().then(() => window.location.href = 'login.html');
+  });
+
+  auth.onAuthStateChanged(user => {
+    if (!user) window.location.href = 'login.html';
+  });
+
+  const map = L.map('map').setView([17.5476, -99.5003], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+
+  function getIconInfo(tipo) {
+    let iconClass = 'fa-exclamation-circle', color = '#5E3AED';
+    if (!tipo) return { iconClass, color };
+    const upper = tipo.toUpperCase();
+    if (upper.includes('MÉDICA') || upper.includes('MEDICA')) { iconClass = 'fa-heart-pulse'; color = '#E84343'; }
+    else if (upper.includes('ACCIDENTE')) { iconClass = 'fa-car-burst'; color = '#FDCB6E'; }
+    else if (upper.includes('ASALTO') || upper.includes('PELIGRO')) { iconClass = 'fa-person-rifle'; color = '#2D3436'; }
+    else if (upper.includes('MECÁNICA') || upper.includes('FALLA') || upper.includes('MECANICA')) { iconClass = 'fa-wrench'; color = '#0984E3'; }
+    return { iconClass, color };
+  }
+
+  function createCustomIcon(tipo, size = 60) {
+    const { iconClass, color } = getIconInfo(tipo);
+    const html = `<div style="background:${color}; width:${size}px; height:${size}px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:${size*0.5}px; border:3px solid white; box-shadow:0 4px 10px rgba(0,0,0,0.2);"><i class="fas ${iconClass}"></i></div>`;
+    return L.divIcon({ html, iconSize: [size, size], iconAnchor: [size/2, size/2], popupAnchor: [0, -size], className: 'custom-div-icon' });
+  }
+
+  function formatFecha(alert) {
+    if (alert.fechaLegible) return alert.fechaLegible;
+    if (alert.fecha) return new Date(alert.fecha).toLocaleString('es-MX');
+    return 'Sin fecha';
+  }
+
+  function renderAlerts() {
+    const list = document.getElementById('alerts-list');
+    const filterSelect = document.getElementById('alert-filter');
+    const ref = rtdb.ref('alertas');
+
+    ref.on('value', snapshot => {
+      allAlerts = [];
+      if (currentMarker) {
+        map.removeLayer(currentMarker);
+        currentMarker = null;
+      }
+
+      if (!snapshot.exists()) {
+        list.innerHTML = '<p style="text-align:center;color:#999;">No hay alertas recientes</p>';
+        return;
+      }
+
+      snapshot.forEach(child => {
+        allAlerts.push({ key: child.key, ...child.val() });
+      });
+
+      // Ordenar por fecha descendente (más recientes primero)
+      allAlerts.sort((a, b) => {
+        const dateA = a.fecha ? new Date(a.fecha).getTime() : 0;
+        const dateB = b.fecha ? new Date(b.fecha).getTime() : 0;
+        return dateB - dateA;
+      });
+
+      renderFilteredAlerts(); // Renderizar inicial
+    });
+
+    // Evento de cambio en el filtro
+    filterSelect.addEventListener('change', renderFilteredAlerts);
+  }
+
+  function renderFilteredAlerts() {
+    const list = document.getElementById('alerts-list');
+    const filter = document.getElementById('alert-filter').value;
+    const now = Date.now();
+    let filteredAlerts = allAlerts;
+
+    if (filter === 'week') {
+      const oneWeekAgo = now - (7 * 24 * 60 * 60 * 1000);
+      filteredAlerts = allAlerts.filter(alert => {
+        const alertTime = alert.fecha ? new Date(alert.fecha).getTime() : 0;
+        return alertTime >= oneWeekAgo;
+      });
+    } else if (filter === 'month') {
+      const oneMonthAgo = now - (30 * 24 * 60 * 60 * 1000);
+      filteredAlerts = allAlerts.filter(alert => {
+        const alertTime = alert.fecha ? new Date(alert.fecha).getTime() : 0;
+        return alertTime >= oneMonthAgo;
+      });
+    }
+
+    list.innerHTML = '';
+
+    if (filteredAlerts.length === 0) {
+      list.innerHTML = '<p style="text-align:center;color:#999;">No hay alertas en este período</p>';
+      return;
+    }
+
+    filteredAlerts.forEach((alert, index) => {
+      const { iconClass, color } = getIconInfo(alert.tipo);
+      const estado = (alert.estado || 'recibida').toLowerCase();
+      const priority = estado === 'finalizada' ? 'finalizada' : estado === 'atendida' ? 'atendida' : 'recibida';
+      const time = formatFecha(alert);
+
+      const item = document.createElement('div');
+      item.className = 'alert-item';
+      if (index === 0) item.classList.add('selected');
+
+      item.innerHTML = `
+        <div class="alert-icon" style="background:${color}">
+          <i class="fas ${iconClass}"></i>
+        </div>
+        <div style="flex:1;">
+          <h4 style="margin:0;">${alert.tipo || 'Alerta General'}</h4>
+          <p style="margin:4px 0;color:#555;">Botón de pánico activado</p>
+          <small style="color:#888;">${time}</small>
+        </div>
+        <span class="priority ${priority}">${priority.toUpperCase()}</span>
+      `;
+
+      item.onclick = () => {
+        document.querySelectorAll('.alert-item').forEach(i => i.classList.remove('selected'));
+        item.classList.add('selected');
+
+        if (alert.lat && alert.lon) {
+          const lat = parseFloat(alert.lat);
+          const lon = parseFloat(alert.lon);
+          if (!isNaN(lat) && !isNaN(lon)) {
+            if (currentMarker) map.removeLayer(currentMarker);
+
+            const icon = createCustomIcon(alert.tipo, 60);
+            currentMarker = L.marker([lat, lon], { icon }).addTo(map);
+
+            currentMarker.bindPopup(`
+              <div style="text-align:center;">
+                <b style="color:${color}">${alert.tipo || 'Alerta'}</b><br>
+                <small>${time}</small><br>
+                <strong>Estado:</strong> ${priority.toUpperCase()}<br>
+                <a href="https://www.google.com/maps?q=${lat},${lon}" target="_blank">Abrir en Google Maps</a>
+              </div>
+            `).openPopup();
+
+            if (estado !== 'finalizada') {
+              setTimeout(() => {
+                const el = currentMarker.getElement();
+                if (el) {
+                  const iconEl = el.querySelector('div');
+                  if (iconEl) iconEl.classList.add('marker-pulse');
+                }
+              }, 100);
+            }
+
+            map.setView([lat, lon], 16);
+          }
+        }
+      };
+
+      list.appendChild(item);
+
+      if (index === 0) item.click();
+    });
+  }
+
+  // REGISTRO DE SUPERVISORES
+  async function addOperator() {
+    const name = document.getElementById('op-name').value.trim();
+    const email = document.getElementById('op-email').value.trim();
+    const phone = document.getElementById('op-phone').value.trim();
+    const role = document.getElementById('op-role').value;
+    const password = document.getElementById('op-password').value;
+    const confirm = document.getElementById('op-confirm-password').value;
+
+    if (!name || !email || !password) return alert('Nombre, correo y contraseña son obligatorios');
+    if (password !== confirm) return alert('Las contraseñas no coinciden');
+    if (password.length < 6) return alert('Contraseña debe tener al menos 6 caracteres');
+
+    try {
+      const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+      const uid = userCredential.user.uid;
+
+      await firestore.collection('users').doc(uid).set({
+        name: name,
+        email: email,
+        phone: phone || '',
+        role: role,
+        status: 'active',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        lastLogin: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      alert('✅ Supervisor registrado correctamente');
+      resetOperatorForm();
+      loadOperators();
+    } catch (error) {
+      let msg = 'Error al registrar';
+      if (error.code === 'auth/email-already-in-use') msg = 'Este correo ya está registrado';
+      alert(msg);
+    }
+  }
+
+  function loadOperators() {
+    const list = document.getElementById('operators-list');
+    list.innerHTML = '<p style="color:#999;">Cargando supervisores...</p>';
+
+    firestore.collection('users').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+      list.innerHTML = '';
+      if (snapshot.empty) {
+        list.innerHTML = '<p style="color:#999; text-align:center;">No hay supervisores registrados.</p>';
+        return;
+      }
+
+      snapshot.forEach(doc => {
+        const data = doc.data();
+        const created = data.createdAt ? data.createdAt.toDate().toLocaleString('es-MX') : 'Fecha desconocida';
+
+        const div = document.createElement('div');
+        div.className = 'supervisor-item';
+        div.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: start;">
+            <div style="flex: 1;">
+              <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                <div style="width: 12px; height: 12px; border-radius: 50%; background: #00B894;"></div>
+                <strong style="color: var(--primary);">${data.name}</strong>
+                <span style="background: #e0e6ff; padding: 4px 10px; border-radius: 20px; 
+                  font-size: 0.8rem; font-weight: 500;">${data.role.toUpperCase()}</span>
+              </div>
+              <p style="margin: 5px 0; color: #555;">
+                Email: ${data.email}<br>
+                Teléfono: ${data.phone || 'No registrado'}<br>
+                Estado: <span style="color:green;">${data.status}</span>
+              </p>
+              <div style="font-size: 0.85rem; color: #777;">
+                <div style="display: flex; gap: 15px; margin-top: 8px; flex-wrap: wrap;">
+                  <span><i class="fas fa-calendar"></i> Registrado: ${created}</span>
+                </div>
+              </div>
+            </div>
+            <div style="display: flex; gap: 10px; margin-left: 15px;">
+              <button onclick="editOperator('${doc.id}')" class="edit-btn">
+                <i class="fas fa-edit"></i> Editar
+              </button>
+              <button onclick="deleteOperator('${doc.id}')" class="delete-btn">
+                <i class="fas fa-trash"></i> Eliminar
+              </button>
+            </div>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    });
+  }
+
+  async function editOperator(uid) {
+    try {
+      const doc = await firestore.collection('users').doc(uid).get();
+      if (doc.exists) {
+        const data = doc.data();
+        
+        document.getElementById('op-name').value = data.name;
+        document.getElementById('op-email').value = data.email;
+        document.getElementById('op-email').readOnly = true; // No cambiar email
+        document.getElementById('op-phone').value = data.phone || '';
+        document.getElementById('op-role').value = data.role;
+        document.getElementById('op-password').placeholder = 'Dejar en blanco para no cambiar';
+        document.getElementById('op-confirm-password').placeholder = 'Dejar en blanco para no cambiar';
+
+        const registerBtn = document.getElementById('op-register-btn');
+        registerBtn.textContent = 'Actualizar Supervisor';
+        registerBtn.onclick = () => updateOperator(uid);
+
+        document.getElementById('supervisor').scrollIntoView({ behavior: 'smooth' });
+      }
+    } catch (error) {
+      console.error('Error al cargar supervisor:', error);
+      alert('Error al cargar los datos del supervisor');
+    }
+  }
+
+  async function updateOperator(uid) {
+    const name = document.getElementById('op-name').value.trim();
+    const phone = document.getElementById('op-phone').value.trim();
+    const role = document.getElementById('op-role').value;
+    const password = document.getElementById('op-password').value;
+    const confirm = document.getElementById('op-confirm-password').value;
+
+    if (!name) return alert('Nombre es obligatorio');
+    if (password && password !== confirm) return alert('Las contraseñas no coinciden');
+    if (password && password.length < 6) return alert('Contraseña debe tener al menos 6 caracteres');
+
+    try {
+      await firestore.collection('users').doc(uid).update({
+        name,
+        phone,
+        role,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      if (password) {
+        const user = await auth.getUser(uid);
+        await user.updatePassword(password);
+      }
+
+      alert('✅ Supervisor actualizado correctamente');
+      resetOperatorForm();
+      loadOperators();
+    } catch (error) {
+      console.error('Error al actualizar:', error);
+      alert('❌ Error al actualizar');
+    }
+  }
+
+  async function deleteOperator(uid) {
+    if (!confirm('¿Estás seguro de eliminar este supervisor?')) return;
+
+    try {
+      await firestore.collection('users').doc(uid).delete();
+      const user = auth.currentUser;
+      if (user.uid === uid) {
+        await auth.signOut();
+        window.location.href = 'login.html';
+      } else {
+        await auth.deleteUser(uid);
+      }
+      alert('✅ Supervisor eliminado');
+      loadOperators();
+    } catch (error) {
+      console.error('Error al eliminar:', error);
+      alert('❌ Error al eliminar');
+    }
+  }
+
+  function resetOperatorForm() {
+    document.querySelectorAll('#supervisor input, #supervisor select').forEach(i => i.value = '');
+    document.getElementById('op-email').readOnly = false;
+    document.getElementById('op-password').placeholder = 'Mínimo 6 caracteres';
+    document.getElementById('op-confirm-password').placeholder = '';
+    const registerBtn = document.getElementById('op-register-btn');
+    registerBtn.textContent = 'Registrar Supervisor';
+    registerBtn.onclick = addOperator;
+  }
+
+  // REGISTRO DE BOTONES EN FIRESTORE
+  async function registerButton() {
+    const buttonId = document.getElementById('btn-id').value.trim();
+    const desc = document.getElementById('btn-desc').value.trim();
+    const status = document.getElementById('btn-status').value;
+
+    if (!buttonId) {
+      alert('El ID del botón es requerido');
+      return;
+    }
+
+    try {
+      const buttonData = {
+        id: buttonId,
+        descripcion: desc || `Botón ${buttonId}`,
+        estado: status,
+        fechaRegistro: firebase.firestore.FieldValue.serverTimestamp(),
+        ultimaActivacion: null,
+        activaciones: 0,
+        asignado: false
+      };
+
+      await firestore.collection('botones').doc(buttonId).set(buttonData);
+
+      // Limpiar formulario
+      document.getElementById('btn-id').value = '';
+      document.getElementById('btn-desc').value = '';
+
+      alert(`✅ Botón ${buttonId} registrado exitosamente!`);
+      loadButtons();
+      loadButtonsForUnits();
+    } catch (error) {
+      console.error('Error al registrar botón:', error);
+      alert('❌ Error al registrar el botón: ' + error.message);
+    }
+  }
+
+  function loadButtons() {
+    const list = document.getElementById('buttons-list');
+    list.innerHTML = '<p style="color:#999;">Cargando botones...</p>';
+
+    // Primero obtener todas las alertas para determinar actividad real
+    rtdb.ref('alertas').once('value', async (alertsSnapshot) => {
+      const alertas = [];
+      if (alertsSnapshot.exists()) {
+        alertsSnapshot.forEach(child => {
+          const alerta = child.val();
+          alertas.push(alerta);
+        });
+      }
+
+      // Determinar qué botones han estado activos en las últimas 24 horas
+      const botonesActivos = new Set();
+      const ahora = Date.now();
+      const UMBRAL_ACTIVO_MS = 24 * 60 * 60 * 1000; // 24 horas
+
+      alertas.forEach(alerta => {
+        if (alerta.buttonId && alerta.fecha) {
+          const fechaAlerta = new Date(alerta.fecha).getTime();
+          if (ahora - fechaAlerta < UMBRAL_ACTIVO_MS) {
+            botonesActivos.add(alerta.buttonId);
+          }
+        }
+      });
+
+      // Ahora cargar los botones y mostrar su estado real
+      firestore.collection('botones')
+        .orderBy('fechaRegistro', 'desc')
+        .onSnapshot(snapshot => {
+          list.innerHTML = '';
+          
+          if (snapshot.empty) {
+            list.innerHTML = `
+              <div style="text-align: center; padding: 40px; color: #999;">
+                <i class="fas fa-bell-slash" style="font-size: 2rem; margin-bottom: 10px;"></i>
+                <p>No hay botones registrados aún.</p>
+              </div>`;
+            return;
+          }
+
+          snapshot.forEach(doc => {
+            const button = doc.data();
+            const fechaReg = button.fechaRegistro ? 
+              button.fechaRegistro.toDate().toLocaleString('es-MX') : 'Fecha no disponible';
+            
+            // Determinar estado real basado en actividad reciente
+            const estaActivo = botonesActivos.has(button.id);
+            const estadoReal = estaActivo ? 'activo' : 'inactivo';
+            const colorEstado = estaActivo ? '#00B894' : '#E84343';
+            const textoEstado = estaActivo ? 'ACTIVO' : 'INACTIVO';
+            
+            // Calcular tiempo desde última activación
+            let tiempoDesdeActivacion = '';
+            if (button.ultimaActivacion) {
+              const ultimaAct = button.ultimaActivacion.toDate();
+              const ahora = new Date();
+              const diferenciaMs = ahora - ultimaAct;
+              const diferenciaHoras = Math.floor(diferenciaMs / (1000 * 60 * 60));
+              
+              if (diferenciaHoras < 1) {
+                const diferenciaMinutos = Math.floor(diferenciaMs / (1000 * 60));
+                tiempoDesdeActivacion = `Hace ${diferenciaMinutos} min`;
+              } else if (diferenciaHoras < 24) {
+                tiempoDesdeActivacion = `Hace ${diferenciaHoras} horas`;
+              } else {
+                const diferenciaDias = Math.floor(diferenciaHoras / 24);
+                tiempoDesdeActivacion = `Hace ${diferenciaDias} días`;
+              }
+            }
+
+            const div = document.createElement('div');
+            div.className = 'button-item';
+            div.innerHTML = `
+              <div style="display: flex; justify-content: space-between; align-items: start;">
+                <div style="flex: 1;">
+                  <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                    <div style="
+                      width: 12px; 
+                      height: 12px; 
+                      border-radius: 50%; 
+                      background: ${colorEstado};
+                      ${estaActivo ? 'animation: real-pulse 1.5s infinite;' : 'animation: none;'}
+                      box-shadow: 0 0 0 rgba(${estaActivo ? '0, 184, 148' : '232, 67, 67'}, 0.4);
+                    "></div>
+                    <strong style="color: var(--primary);">${button.id}</strong>
+                    <span style="
+                      background: ${estaActivo ? '#e8f5e8' : '#ffebee'}; 
+                      color: ${estaActivo ? '#00B894' : '#E84343'};
+                      padding: 4px 10px; 
+                      border-radius: 20px; 
+                      font-size: 0.8rem; 
+                      font-weight: 600;
+                      border: 1px solid ${estaActivo ? '#00B894' : '#E84343'};
+                    ">${textoEstado}</span>
+                    <span style="
+                      background: #e0e6ff; 
+                      padding: 4px 10px; 
+                      border-radius: 20px; 
+                      font-size: 0.8rem; 
+                      font-weight: 500;
+                    ">${button.estado.toUpperCase()}</span>
+                    ${button.asignado ? 
+                      '<span style="background: #ffebee; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; color: #E84343;">ASIGNADO</span>' : 
+                      '<span style="background: #e8f5e8; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; color: #00B894;">DISPONIBLE</span>'}
+                  </div>
+                  <p style="margin: 5px 0; color: #555;">
+                    <i class="fas fa-info-circle"></i> ${button.descripcion}
+                  </p>
+                  <div style="font-size: 0.85rem; color: #777;">
+                    <div style="display: flex; gap: 15px; margin-top: 8px; flex-wrap: wrap;">
+                      <span>
+                        <i class="fas fa-bolt" style="color: ${estaActivo ? '#00B894' : '#999'}"></i> 
+                        ${button.activaciones || 0} activaciones
+                      </span>
+                      <span>
+                        <i class="fas fa-calendar"></i> Registrado: ${fechaReg}
+                      </span>
+                      ${button.ultimaActivacion ? 
+                        `<span>
+                          <i class="fas fa-clock"></i> 
+                          Última: ${button.ultimaActivacion.toDate().toLocaleString('es-MX')}
+                          ${tiempoDesdeActivacion ? `<br><small>(${tiempoDesdeActivacion})</small>` : ''}
+                        </span>` : 
+                        '<span><i class="fas fa-clock"></i> Nunca activado</span>'}
+                    </div>
+                  </div>
+                </div>
+                <div style="display: flex; gap: 10px; margin-left: 15px; flex-direction: column;">
+                  <button onclick="editButton('${button.id}')" class="edit-btn">
+                    <i class="fas fa-edit"></i> Editar
+                  </button>
+                  <button onclick="deleteButton('${button.id}')" class="delete-btn">
+                    <i class="fas fa-trash"></i> Eliminar
+                  </button>
+                </div>
+              </div>
+            `;
+            list.appendChild(div);
+          });
+        }, error => {
+          console.error('Error cargando botones:', error);
+          list.innerHTML = '<p style="color: #E84343;">Error al cargar los botones</p>';
+        });
+    });
+  }
+
+  async function editButton(buttonId) {
+    try {
+      const doc = await firestore.collection('botones').doc(buttonId).get();
+      if (doc.exists) {
+        const button = doc.data();
+        
+        document.getElementById('btn-id').value = button.id;
+        document.getElementById('btn-id').readOnly = true;
+        document.getElementById('btn-desc').value = button.descripcion;
+        document.getElementById('btn-status').value = button.estado;
+
+        const registerBtn = document.getElementById('btn-register-btn');
+        registerBtn.textContent = 'Actualizar Botón';
+        registerBtn.onclick = () => updateButton(buttonId);
+
+        document.getElementById('buttons').scrollIntoView({ behavior: 'smooth' });
+      }
+    } catch (error) {
+      console.error('Error al cargar botón:', error);
+      alert('Error al cargar los datos del botón');
+    }
+  }
+
+  async function updateButton(buttonId) {
+    const desc = document.getElementById('btn-desc').value.trim();
+    const status = document.getElementById('btn-status').value;
+
+    try {
+      await firestore.collection('botones').doc(buttonId).update({
+        descripcion: desc || `Botón ${buttonId}`,
+        estado: status,
+        fechaActualizacion: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      alert(`✅ Botón ${buttonId} actualizado correctamente!`);
+      resetButtonForm();
+      loadButtons();
+      loadButtonsForUnits();
+    } catch (error) {
+      console.error('Error al actualizar botón:', error);
+      alert('❌ Error: ' + error.message);
+    }
+  }
+
+  async function deleteButton(buttonId) {
+    if (!confirm(`¿Estás seguro de eliminar el botón ${buttonId}?`)) return;
+
+    try {
+      await firestore.collection('botones').doc(buttonId).delete();
+      alert(`✅ Botón ${buttonId} eliminado correctamente!`);
+      loadButtons();
+      loadButtonsForUnits();
+    } catch (error) {
+      console.error('Error al eliminar botón:', error);
+      alert('❌ Error al eliminar: ' + error.message);
+    }
+  }
+
+  function resetButtonForm() {
+    document.getElementById('btn-id').value = '';
+    document.getElementById('btn-id').readOnly = false;
+    document.getElementById('btn-desc').value = '';
+    document.getElementById('btn-status').value = 'activo';
+    const registerBtn = document.getElementById('btn-register-btn');
+    registerBtn.textContent = 'Registrar Botón';
+    registerBtn.onclick = registerButton;
+  }
+
+  // ESCUCHAR NUEVAS ALERTAS PARA ACTUALIZAR BOTONES
+  rtdb.ref('alertas').on('child_added', async (snapshot) => {
+    const alert = snapshot.val();
+    if (alert.buttonId) {
+      try {
+        const buttonRef = firestore.collection('botones').doc(alert.buttonId);
+        const buttonDoc = await buttonRef.get();
+        
+        if (buttonDoc.exists) {
+          const buttonData = buttonDoc.data();
+          await buttonRef.update({
+            ultimaActivacion: firebase.firestore.FieldValue.serverTimestamp(),
+            activaciones: (buttonData.activaciones || 0) + 1
+          });
+          
+          // Actualizar inmediatamente la lista para mostrar estado activo
+          loadButtons();
+          
+          // Programar para marcar como inactivo después de 24 horas
+          setTimeout(async () => {
+            const updatedDoc = await buttonRef.get();
+            const updatedData = updatedDoc.data();
+            const ultimaAct = updatedData.ultimaActivacion;
+            
+            if (ultimaAct) {
+              const ahora = new Date();
+              const tiempoDesdeUltimaAct = ahora - ultimaAct.toDate();
+              
+              // Solo marcar como inactivo si no ha habido nuevas activaciones
+              if (tiempoDesdeUltimaAct > 24 * 60 * 60 * 1000) {
+                loadButtons();
+              }
+            }
+          }, 24 * 60 * 60 * 1000); // 24 horas
+        }
+      } catch (error) {
+        console.error('Error actualizando botón desde alerta:', error);
+      }
+    }
+  });
+
+  // REGISTRO DE UNIDADES CON BOTÓN ASIGNADO
+  async function registerUnit() {
+    const placa = document.getElementById('unit-placa').value.trim().toUpperCase();
+    const numero = document.getElementById('unit-num').value.trim();
+    const ruta = document.getElementById('unit-ruta').value.trim();
+    const botonId = document.getElementById('unit-boton').value;
+
+    if (!placa || !numero || !ruta || !botonId) {
+      alert('Todos los campos son requeridos: Placa, Número Económico, Ruta y Botón');
+      return;
+    }
+
+    try {
+      // Verificar si la unidad ya existe
+      const unidadRef = firestore.collection('unidades').doc(placa);
+      const unidadDoc = await unidadRef.get();
+      
+      // Verificar que el botón exista
+      const buttonDoc = await firestore.collection('botones').doc(botonId).get();
+      if (!buttonDoc.exists) {
+        alert('El botón seleccionado no existe');
+        return;
+      }
+
+      const buttonData = buttonDoc.data();
+      
+      // Si la unidad ya existe, actualizarla
+      if (unidadDoc.exists) {
+        const unidadData = unidadDoc.data();
+        const botonAnterior = unidadData.botonAsignado;
+        
+        // Si había un botón anterior asignado, liberarlo
+        if (botonAnterior && botonAnterior !== botonId) {
+          await firestore.collection('botones').doc(botonAnterior).update({
+            asignado: false,
+            unidadAsignada: firebase.firestore.FieldValue.delete()
+          });
+        }
+        
+        // Actualizar la unidad
+        await unidadRef.update({
+          numeroEconomico: numero,
+          ruta: ruta,
+          botonAsignado: botonId,
+          fechaActualizacion: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        
+        // Actualizar el botón
+        await firestore.collection('botones').doc(botonId).update({
+          asignado: true,
+          unidadAsignada: {
+            placa: placa,
+            numeroEconomico: numero,
+            ruta: ruta,
+            fechaAsignacion: firebase.firestore.FieldValue.serverTimestamp()
+          }
+        });
+        
+        alert(`✅ Unidad ${placa} actualizada correctamente!`);
+      } else {
+        // Registrar nueva unidad
+        const unitData = {
+          placa: placa,
+          numeroEconomico: numero,
+          ruta: ruta,
+          botonAsignado: botonId,
+          fechaRegistro: firebase.firestore.FieldValue.serverTimestamp(),
+          estado: 'activa'
+        };
+
+        await unidadRef.set(unitData);
+
+        // Actualizar el botón para marcarlo como asignado
+        await firestore.collection('botones').doc(botonId).update({
+          asignado: true,
+          unidadAsignada: {
+            placa: placa,
+            numeroEconomico: numero,
+            ruta: ruta,
+            fechaAsignacion: firebase.firestore.FieldValue.serverTimestamp()
+          }
+        });
+
+        alert(`✅ Unidad ${placa} registrada exitosamente con el botón ${botonId}!`);
+      }
+
+      // Limpiar formulario
+      resetUnitForm();
+      
+      loadUnits();
+      loadButtons();
+      loadButtonsForUnits();
+    } catch (error) {
+      console.error('Error al registrar unidad:', error);
+      alert('❌ Error: ' + error.message);
+    }
+  }
+
+  function loadUnits() {
+    const list = document.getElementById('units-list');
+    list.innerHTML = '<p style="color:#999;">Cargando unidades...</p>';
+
+    firestore.collection('unidades')
+      .orderBy('fechaRegistro', 'desc')
+      .onSnapshot(snapshot => {
+        list.innerHTML = '';
+        
+        if (snapshot.empty) {
+          list.innerHTML = `
+            <div style="text-align: center; padding: 40px; color: #999;">
+              <i class="fas fa-truck" style="font-size: 2rem; margin-bottom: 10px;"></i>
+              <p>No hay unidades registradas aún.</p>
+            </div>`;
+          return;
+        }
+
+        snapshot.forEach(doc => {
+          const unit = doc.data();
+          const fechaReg = unit.fechaRegistro ? 
+            unit.fechaRegistro.toDate().toLocaleString('es-MX') : 'Fecha no disponible';
+
+          const div = document.createElement('div');
+          div.className = 'unit-item';
+          div.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: start;">
+              <div style="flex: 1;">
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                  <div style="width: 12px; height: 12px; border-radius: 50%; background: #00B894;"></div>
+                  <strong style="color: var(--primary);">${unit.placa}</strong>
+                  <span style="background: #e0e6ff; padding: 4px 10px; border-radius: 20px; 
+                    font-size: 0.8rem; font-weight: 500;">ACTIVA</span>
+                </div>
+                <p style="margin: 5px 0; color: #555;">
+                  <strong>N° Económico:</strong> ${unit.numeroEconomico}<br>
+                  <strong>Ruta:</strong> ${unit.ruta}<br>
+                  <strong>Botón asignado:</strong> ${unit.botonAsignado}
+                </p>
+                <div style="font-size: 0.85rem; color: #777;">
+                  <div style="display: flex; gap: 15px; margin-top: 8px; flex-wrap: wrap;">
+                    <span><i class="fas fa-calendar"></i> Registrada: ${fechaReg}</span>
+                  </div>
+                </div>
+              </div>
+              <div style="display: flex; gap: 10px; margin-left: 15px;">
+                <button onclick="editUnit('${unit.placa}')" class="edit-btn">
+                  <i class="fas fa-edit"></i> Editar
+                </button>
+                <button onclick="deleteUnit('${unit.placa}')" class="delete-btn">
+                  <i class="fas fa-trash"></i> Eliminar
+                </button>
+              </div>
+            </div>
+          `;
+          list.appendChild(div);
+        });
+      }, error => {
+        console.error('Error cargando unidades:', error);
+        list.innerHTML = '<p style="color: #E84343;">Error al cargar las unidades</p>';
+      });
+  }
+
+  // CARGAR BOTONES PARA ASIGNAR A UNIDADES - MEJORADO
+  function loadButtonsForUnits() {
+    const select = document.getElementById('unit-boton');
+    select.innerHTML = '<option value="">Seleccionar botón...</option>';
+    
+    // Primero obtener alertas para determinar actividad real
+    rtdb.ref('alertas').once('value', async (alertsSnapshot) => {
+      const alertas = [];
+      if (alertsSnapshot.exists()) {
+        alertsSnapshot.forEach(child => {
+          const alerta = child.val();
+          alertas.push(alerta);
+        });
+      }
+      
+      const botonesActivos = new Set();
+      const ahora = Date.now();
+      const UMBRAL_ACTIVO_MS = 24 * 60 * 60 * 1000; // 24 horas
+      
+      alertas.forEach(alerta => {
+        if (alerta.buttonId && alerta.fecha) {
+          const fechaAlerta = new Date(alerta.fecha).getTime();
+          if (ahora - fechaAlerta < UMBRAL_ACTIVO_MS) {
+            botonesActivos.add(alerta.buttonId);
+          }
+        }
+      });
+      
+      // Cargar botones de Firestore
+      firestore.collection('botones')
+        .orderBy('id')
+        .onSnapshot(snapshot => {
+          // Limpiar opciones actuales excepto la primera
+          while (select.options.length > 1) {
+            select.remove(1);
+          }
+          
+          snapshot.forEach(doc => {
+            const button = doc.data();
+            const estaActivo = botonesActivos.has(button.id);
+            
+            const option = document.createElement('option');
+            option.value = button.id;
+            
+            // Mostrar estado de actividad y disponibilidad
+            let estadoTexto = '';
+            if (button.asignado) {
+              estadoTexto = ` (ASIGNADO a: ${button.unidadAsignada?.placa || 'N/A'})`;
+            } else if (button.estado !== 'activo') {
+              estadoTexto = ` (${button.estado.toUpperCase()})`;
+            } else {
+              estadoTexto = estaActivo ? ' (ACTIVO AHORA)' : ' (INACTIVO)';
+            }
+            
+            option.textContent = `${button.id} - ${button.descripcion}${estadoTexto}`;
+            
+            // Deshabilitar si está asignado, no está operativo, o está activo (no debería asignarse si está activo)
+            const noDisponible = button.asignado || button.estado !== 'activo' || estaActivo;
+            option.disabled = noDisponible;
+            
+            if (noDisponible) {
+              option.style.color = '#999';
+              option.style.backgroundColor = '#f5f5f5';
+              if (estaActivo) {
+                option.style.color = '#E84343';
+                option.title = 'Botón activo - No disponible para asignación';
+              }
+            }
+            
+            select.appendChild(option);
+          });
+        }, error => {
+          console.error('Error cargando botones para unidades:', error);
+          select.innerHTML = '<option value="">Error al cargar botones</option>';
+        });
+    });
+  }
+
+  // FUNCIÓN PARA EDITAR UNIDAD EXISTENTE
+  async function editUnit(placa) {
+    try {
+      const doc = await firestore.collection('unidades').doc(placa).get();
+      if (doc.exists) {
+        const unit = doc.data();
+        
+        // Llenar formulario con datos existentes
+        document.getElementById('unit-placa').value = unit.placa;
+        document.getElementById('unit-placa').readOnly = true; // No cambiar placa
+        document.getElementById('unit-num').value = unit.numeroEconomico;
+        document.getElementById('unit-ruta').value = unit.ruta;
+        
+        // Cambiar texto del botón
+        const registerBtn = document.getElementById('unit-register-btn');
+        registerBtn.textContent = 'Actualizar Unidad';
+        registerBtn.onclick = function() { updateUnit(placa); };
+        
+        // Cargar botones y seleccionar el asignado
+        loadButtonsForUnits();
+        
+        // Esperar un momento para que se carguen los botones
+        setTimeout(() => {
+          document.getElementById('unit-boton').value = unit.botonAsignado;
+        }, 500);
+        
+        // Desplazarse al formulario
+        document.getElementById('units').scrollIntoView({ behavior: 'smooth' });
+      }
+    } catch (error) {
+      console.error('Error al cargar unidad:', error);
+      alert('Error al cargar los datos de la unidad');
+    }
+  }
+
+  // FUNCIÓN PARA ACTUALIZAR UNIDAD EXISTENTE
+  async function updateUnit(placa) {
+    const numero = document.getElementById('unit-num').value.trim();
+    const ruta = document.getElementById('unit-ruta').value.trim();
+    const botonId = document.getElementById('unit-boton').value;
+
+    if (!numero || !ruta || !botonId) {
+      alert('Todos los campos son requeridos');
+      return;
+    }
+
+    try {
+      // Obtener datos actuales de la unidad
+      const unidadRef = firestore.collection('unidades').doc(placa);
+      const unidadDoc = await unidadRef.get();
+      
+      if (!unidadDoc.exists) {
+        alert('La unidad no existe');
+        return;
+      }
+
+      const unidadData = unidadDoc.data();
+      const botonAnterior = unidadData.botonAsignado;
+      
+      // Si el botón cambió
+      if (botonAnterior !== botonId) {
+        // Liberar botón anterior
+        if (botonAnterior) {
+          await firestore.collection('botones').doc(botonAnterior).update({
+            asignado: false,
+            unidadAsignada: firebase.firestore.FieldValue.delete()
+          });
+        }
+        
+        // Asignar nuevo botón
+        await firestore.collection('botones').doc(botonId).update({
+          asignado: true,
+          unidadAsignada: {
+            placa: placa,
+            numeroEconomico: numero,
+            ruta: ruta,
+            fechaAsignacion: firebase.firestore.FieldValue.serverTimestamp()
+          }
+        });
+      }
+      
+      // Actualizar unidad
+      await unidadRef.update({
+        numeroEconomico: numero,
+        ruta: ruta,
+        botonAsignado: botonId,
+        fechaActualizacion: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      alert(`✅ Unidad ${placa} actualizada correctamente!`);
+      
+      // Restablecer formulario
+      resetUnitForm();
+      
+      loadUnits();
+      loadButtons();
+      loadButtonsForUnits();
+    } catch (error) {
+      console.error('Error al actualizar unidad:', error);
+      alert('❌ Error: ' + error.message);
+    }
+  }
+
+  // FUNCIÓN PARA RESTABLECER FORMULARIO
+  function resetUnitForm() {
+    document.getElementById('unit-placa').value = '';
+    document.getElementById('unit-placa').readOnly = false;
+    document.getElementById('unit-num').value = '';
+    document.getElementById('unit-ruta').value = '';
+    document.getElementById('unit-boton').value = '';
+    
+    const registerBtn = document.getElementById('unit-register-btn');
+    registerBtn.textContent = 'Registrar Unidad con Botón';
+    registerBtn.onclick = function() { registerUnit(); };
+  }
+
+  // FUNCIÓN PARA ELIMINAR UNIDAD
+  async function deleteUnit(placa) {
+    if (!confirm(`¿Estás seguro de eliminar la unidad ${placa}?`)) {
+      return;
+    }
+
+    try {
+      // Obtener datos de la unidad para liberar el botón
+      const unidadDoc = await firestore.collection('unidades').doc(placa).get();
+      if (unidadDoc.exists) {
+        const unidadData = unidadDoc.data();
+        const botonAsignado = unidadData.botonAsignado;
+        
+        // Liberar botón asignado
+        if (botonAsignado) {
+          await firestore.collection('botones').doc(botonAsignado).update({
+            asignado: false,
+            unidadAsignada: firebase.firestore.FieldValue.delete()
+          });
+        }
+        
+        // Eliminar unidad
+        await firestore.collection('unidades').doc(placa).delete();
+        
+        alert(`✅ Unidad ${placa} eliminada correctamente!`);
+        loadUnits();
+        loadButtons();
+        loadButtonsForUnits();
+      }
+    } catch (error) {
+      console.error('Error al eliminar unidad:', error);
+      alert('❌ Error al eliminar la unidad: ' + error.message);
+    }
+  }
+
+  // NAVEGACIÓN
+  document.querySelectorAll('.tab-btn, .admin-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const isAdmin = btn.classList.contains('admin-btn');
+      const target = isAdmin ? '.admin-btn' : '.tab-btn';
+      const sections = isAdmin ? '.admin-section' : '.tab-content';
+      
+      document.querySelectorAll(target).forEach(b => b.classList.remove('active'));
+      document.querySelectorAll(sections).forEach(s => s.classList.remove('active'));
+      
+      btn.classList.add('active');
+      const sectionId = btn.dataset.section || btn.dataset.tab;
+      document.getElementById(sectionId).classList.add('active');
+      
+      // Cargar botones cuando se accede a la sección de unidades
+      if (sectionId === 'units') {
+        loadButtonsForUnits();
+        resetUnitForm(); // Restablecer formulario
+      }
+    });
+  });
+
+  // INICIALIZACIÓN
+  document.addEventListener('DOMContentLoaded', () => {
+    renderAlerts();
+    loadOperators();
+    loadButtons();
+    loadUnits();
+
+    document.getElementById('op-register-btn').onclick = addOperator;
+    document.getElementById('btn-register-btn').onclick = registerButton;
+    document.getElementById('unit-register-btn').onclick = registerUnit;
+  });
+</script>
+</body>
+</html>

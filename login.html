@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Plataforma de Alertas - Iniciar Sesión</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  
+  <!-- Firebase SDK (compat version) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root { 
+      --primary: #6C5CE7; 
+      --blue: #0984E3; 
+      --gray: #F1F2F6; 
+      --dark: #2D3436; 
+      --error: #E74C3C; 
+      --success: #2ECC71; 
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      background: #E8E5FF; 
+      font-family: 'Poppins', sans-serif; 
+      display: flex; 
+      justify-content: center; 
+      align-items: center; 
+      min-height: 100vh; 
+      padding: 20px; 
+    }
+    .page { 
+      background: white; 
+      border-radius: 20px; 
+      box-shadow: 0 15px 40px rgba(108, 92, 231, 0.2); 
+      overflow: hidden; 
+      max-width: 500px; 
+      width: 100%; 
+    }
+    .header { 
+      background: var(--primary); 
+      color: white; 
+      text-align: center; 
+      padding: 30px; 
+      font-size: 1.4rem; 
+      font-weight: 600; 
+    }
+    .login-box { padding: 40px 35px; }
+    .login-title { 
+      text-align: center; 
+      margin-bottom: 30px; 
+      font-weight: 600; 
+      color: var(--dark); 
+    }
+    .form-group { margin-bottom: 18px; }
+    .form-group label { 
+      display: block; 
+      margin-bottom: 6px; 
+      font-weight: 500; 
+      color: #555; 
+    }
+    .form-group input { 
+      width: 100%; 
+      padding: 12px 16px; 
+      border: 1px solid #ddd; 
+      border-radius: 10px; 
+      font-size: 1rem; 
+    }
+    .form-group input:focus { 
+      outline: none; 
+      border-color: var(--primary); 
+      box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.2); 
+    }
+    .password-wrapper { position: relative; }
+    .password-wrapper i { 
+      position: absolute; 
+      right: 14px; 
+      top: 50%; 
+      transform: translateY(-50%); 
+      color: #888; 
+      cursor: pointer; 
+    }
+    .btn-submit { 
+      width: 100%; 
+      padding: 14px; 
+      background: var(--blue); 
+      color: white; 
+      border: none; 
+      border-radius: 10px; 
+      font-size: 1.1rem; 
+      font-weight: 600; 
+      cursor: pointer; 
+      margin-top: 20px; 
+    }
+    .btn-submit:hover { background: #0A6BC2; }
+    .btn-submit:disabled { 
+      background: #95a5a6; 
+      cursor: not-allowed; 
+    }
+    .alert { 
+      padding: 12px; 
+      border-radius: 10px; 
+      margin-bottom: 20px; 
+      text-align: center; 
+      font-weight: 500; 
+      display: none; 
+    }
+    .alert-error { 
+      background-color: rgba(231, 76, 60, 0.1); 
+      color: var(--error); 
+      border: 1px solid rgba(231, 76, 60, 0.2); 
+    }
+    .alert-success { 
+      background-color: rgba(46, 204, 113, 0.1); 
+      color: var(--success); 
+      border: 1px solid rgba(46, 204, 113, 0.2); 
+    }
+    .loader { 
+      display: inline-block; 
+      width: 20px; 
+      height: 20px; 
+      border: 3px solid #f3f3f3; 
+      border-top: 3px solid var(--primary); 
+      border-radius: 50%; 
+      animation: spin 1s linear infinite; 
+    }
+    @keyframes spin { 
+      0% { transform: rotate(0deg); } 
+      100% { transform: rotate(360deg); } 
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="header">INICIO DE SESIÓN</div>
+    <div class="login-box">
+      <div id="alertMessage" class="alert"></div>
+      <h3 class="login-title">Plataforma de Alertas - Chilpancingo</h3>
+      
+      <div class="form-group">
+        <label>Correo Electrónico</label>
+        <input type="email" id="loginEmail" placeholder="tu@correo.com">
+      </div>
+      
+      <div class="form-group">
+        <label>Contraseña</label>
+        <div class="password-wrapper">
+          <input type="password" id="loginPassword" placeholder="Tu contraseña">
+          <i class="fas fa-eye" id="togglePassword"></i>
+        </div>
+      </div>
+      
+      <button class="btn-submit" id="loginBtn">
+        <span id="loginBtnText">Iniciar sesión</span>
+        <span id="loginBtnLoader" class="loader" style="display: none;"></span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // Configuración de Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyDqfop-ABy2DLZG3WOrF4nbCN9kJylKL2o",
+      authDomain: "boton-de-emergencia-eda6d.firebaseapp.com",
+      databaseURL: "https://boton-de-emergencia-eda6d-default-rtdb.firebaseio.com",
+      projectId: "boton-de-emergencia-eda6d",
+      storageBucket: "boton-de-emergencia-eda6d.firebasestorage.app",
+      messagingSenderId: "137883441226",
+      appId: "1:137883441226:web:1950c9c024c675d726eeb3",
+      measurementId: "G-GGBWWZW5BD"
+    };
+
+    // Inicialización de Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // Elementos del DOM
+    const alertMessage = document.getElementById('alertMessage');
+    const loginEmail = document.getElementById('loginEmail');
+    const loginPassword = document.getElementById('loginPassword');
+    const loginBtn = document.getElementById('loginBtn');
+    const loginBtnText = document.getElementById('loginBtnText');
+    const loginBtnLoader = document.getElementById('loginBtnLoader');
+    const togglePassword = document.getElementById('togglePassword');
+
+    function showAlert(message, type = 'error') {
+      alertMessage.textContent = message;
+      alertMessage.className = `alert alert-${type}`;
+      alertMessage.style.display = 'block';
+      setTimeout(() => { alertMessage.style.display = 'none'; }, 6000);
+    }
+
+    function toggleLoading(loading) {
+      loginBtn.disabled = loading;
+      loginBtnText.style.display = loading ? 'none' : 'inline';
+      loginBtnLoader.style.display = loading ? 'inline-block' : 'none';
+    }
+
+    // Mostrar/ocultar contraseña
+    togglePassword.addEventListener('click', () => {
+      const type = loginPassword.getAttribute('type') === 'password' ? 'text' : 'password';
+      loginPassword.setAttribute('type', type);
+      togglePassword.classList.toggle('fa-eye');
+      togglePassword.classList.toggle('fa-eye-slash');
+    });
+
+    // Inicio de sesión
+    loginBtn.addEventListener('click', async () => {
+      const email = loginEmail.value.trim();
+      const password = loginPassword.value;
+
+      if (!email || !password) {
+        return showAlert('Completa todos los campos');
+      }
+
+      toggleLoading(true);
+
+      try {
+        const userCredential = await auth.signInWithEmailAndPassword(email, password);
+        const user = userCredential.user;
+
+        const userDoc = await db.collection('users').doc(user.uid).get();
+
+        if (!userDoc.exists) {
+          await auth.signOut();
+          return showAlert('Usuario no registrado en el sistema');
+        }
+
+        const userData = userDoc.data();
+        const role = (userData.role || '').toLowerCase().trim();
+
+        // Redirección según role
+        if (role === 'admin') {
+          window.location.href = 'index.html';
+        } 
+        else if (role === 'operador') {
+          window.location.href = 'dashboard.html';
+        } 
+        else {
+          await auth.signOut();
+          showAlert('Tipo de cuenta no autorizada. Contacta al administrador del sistema.');
+        }
+
+      } catch (error) {
+        let msg = 'Error al iniciar sesión';
+        switch(error.code) {
+          case 'auth/wrong-password':
+          case 'auth/user-not-found':
+            msg = 'Correo o contraseña incorrectos';
+            break;
+          case 'auth/too-many-requests':
+            msg = 'Demasiados intentos. Espera unos minutos e intenta de nuevo';
+            break;
+          case 'auth/invalid-email':
+            msg = 'El formato del correo es inválido';
+            break;
+          default:
+            msg = error.message || 'Error desconocido';
+        }
+        showAlert(msg);
+      } finally {
+        toggleLoading(false);
+      }
+    });
+
+    // Verificación automática si ya está autenticado
+    auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        try {
+          const userDoc = await db.collection('users').doc(user.uid).get();
+          
+          if (!userDoc.exists) {
+            auth.signOut();
+            return;
+          }
+
+          const userData = userDoc.data();
+          const role = (userData.role || '').toLowerCase().trim();
+
+          if (role === 'admin') {
+            window.location.href = 'index.html';
+          } 
+          else if (role === 'operador') {
+            window.location.href = 'dashboard.html';
+          } 
+          else {
+            auth.signOut();
+          }
+        } catch (error) {
+          console.error("Error verificando cuenta:", error);
+          auth.signOut();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

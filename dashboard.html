@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard - Plataforma de Alertas</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <style>
+    :root {
+      --primary: #6C5CE7;
+      --danger: #E84343;
+      --warning: #FDCB6E;
+      --info: #74B9FF;
+      --success: #00B894;
+      --dark: #2D3436;
+      --light: #FDFDFD;
+      --gray: #636E72;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      background: #E8E5FF; 
+      font-family: 'Poppins', sans-serif; 
+      padding: 10px; 
+      min-height: 100vh;
+    }
+    
+    .page { 
+      background: white; 
+      border-radius: 15px; 
+      box-shadow: 0 15px 40px rgba(108,92,231,0.2); 
+      overflow: hidden; 
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+      height: calc(100vh - 20px);
+    }
+    
+    .header { 
+      background: var(--primary); 
+      color: white; 
+      text-align: center; 
+      padding: 15px; 
+      font-size: 1.1rem; 
+      font-weight: 600; 
+    }
+    
+    .dashboard { 
+      display: flex; 
+      height: calc(100vh - 60px);
+      overflow: hidden;
+    }
+    
+    .sidebar-nav { 
+      background: var(--dark); 
+      width: 230px; 
+      color: white;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+    
+    .sidebar-content {
+      padding: 20px 15px;
+      overflow-y: auto;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .logo { 
+      font-size: 1.3rem; 
+      font-weight: 700; 
+      margin-bottom: 20px; 
+      text-align: center; 
+      padding: 10px;
+    }
+    
+    .nav-menu { 
+      margin-bottom: 20px;
+    }
+    
+    .nav-menu a { 
+      display: flex; 
+      align-items: center; 
+      gap: 12px; 
+      padding: 12px 16px; 
+      color: #BDC3C7; 
+      text-decoration: none; 
+      border-radius: 10px; 
+      transition: 0.3s; 
+      margin-bottom: 5px;
+    }
+    
+    .nav-menu a:hover, .nav-menu a.active { 
+      background: rgba(255,255,255,0.1); 
+      color: white; 
+    }
+    
+    /* ESTADÍSTICAS EN SIDEBAR */
+    .stats-sidebar {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 15px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      flex-grow: 1;
+      overflow-y: auto;
+      margin-top: auto;
+    }
+    
+    .stats-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: white;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    .stats-title i {
+      color: var(--primary);
+    }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    
+    .stat-card {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: 12px;
+      border-left: 4px solid var(--primary);
+      position: relative;
+      transition: transform 0.2s;
+    }
+    
+    .stat-card:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    
+    .stat-card.total {
+      border-left-color: var(--primary);
+    }
+    
+    .stat-card.recibida {
+      border-left-color: var(--warning);
+    }
+    
+    .stat-card.atendida {
+      border-left-color: var(--info);
+    }
+    
+    .stat-card.finalizada {
+      border-left-color: var(--success);
+    }
+    
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: white;
+      line-height: 1;
+      margin-bottom: 5px;
+    }
+    
+    .stat-label {
+      font-size: 0.75rem;
+      color: #BDC3C7;
+      font-weight: 500;
+    }
+    
+    .stat-percentage {
+      font-size: 0.7rem;
+      color: #BDC3C7;
+      margin-top: 5px;
+    }
+    
+    .stat-icon {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 1.2rem;
+      opacity: 0.5;
+    }
+    
+    .stat-progress {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    
+    .stat-progress-bar {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.5s ease;
+    }
+    
+    .progress-total { background: var(--primary); }
+    .progress-recibida { background: var(--warning); }
+    .progress-atendida { background: var(--info); }
+    .progress-finalizada { background: var(--success); }
+    
+    .stats-summary {
+      margin-top: 15px;
+      padding-top: 15px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .summary-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.8rem;
+    }
+    
+    .summary-label {
+      color: #BDC3C7;
+    }
+    
+    .summary-value {
+      color: white;
+      font-weight: 600;
+    }
+    
+    .main-content { 
+      flex: 1; 
+      background: var(--light); 
+      padding: 20px; 
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .dashboard-header h2 { 
+      font-size: 1.6rem; 
+      font-weight: 700; 
+      color: var(--dark); 
+      text-align: center; 
+      margin-bottom: 20px; 
+      position: relative; 
+      flex-shrink: 0;
+    }
+    
+    .dashboard-header h2::after { 
+      content: ''; 
+      position: absolute; 
+      bottom: -8px; 
+      left: 50%; 
+      transform: translateX(-50%); 
+      width: 80px; 
+      height: 4px; 
+      background: var(--primary); 
+      border-radius: 2px; 
+    }
+
+    /* BARRA DE BÚSQUEDA */
+    .search-container {
+      background: white;
+      border-radius: 12px;
+      padding: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+      margin-bottom: 15px;
+      flex-shrink: 0;
+    }
+
+    .search-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .search-title {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--dark);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .search-input {
+      flex: 1;
+      padding: 12px 20px 12px 45px;
+      border: 2px solid #e0e4ff;
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.95rem;
+      background: white;
+      transition: all 0.3s;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%23636E72' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: 15px center;
+      background-size: 18px;
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.1);
+    }
+
+    .search-btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s;
+      white-space: nowrap;
+    }
+
+    .search-btn:hover {
+      background: #5a4fcf;
+    }
+
+    .clear-btn {
+      background: white;
+      color: var(--gray);
+      border: 2px solid #e0e4ff;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s;
+      white-space: nowrap;
+    }
+
+    .clear-btn:hover {
+      background: #f8f9ff;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .search-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #e0e4ff;
+      font-size: 0.85rem;
+      color: var(--gray);
+    }
+
+    .search-results {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .search-highlight {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    /* FILTROS RÁPIDOS */
+    .quick-filters {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .filter-chip {
+      padding: 6px 15px;
+      border-radius: 20px;
+      border: 2px solid #e0e4ff;
+      background: white;
+      color: var(--dark);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .filter-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .filter-chip.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    /* Contenedor con botón de despliegue - MÁS COMPACTO */
+    .alert-table-container {
+      background: white;
+      border-radius: 12px;
+      padding: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+      margin-bottom: 15px;
+      flex-shrink: 0;
+      max-height: 220px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      cursor: pointer;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .table-title {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--dark);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toggle-btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s;
+      flex-shrink: 0;
+    }
+
+    .toggle-btn:hover {
+      background: #5a4fcf;
+    }
+
+    .alert-table {
+      transition: max-height 0.6s ease, opacity 0.4s ease;
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .alert-table:not(.collapsed) {
+      max-height: 150px;
+      opacity: 1;
+      overflow-y: auto;
+      margin-top: 10px;
+    }
+
+    .alert-table.collapsed {
+      max-height: 0;
+      opacity: 0;
+      padding: 0;
+    }
+
+    .alert-table table { 
+      width: 100%; 
+      border-collapse: collapse; 
+      font-size: 0.75rem; 
+    }
+    
+    .alert-table th { 
+      text-align: left; 
+      padding: 6px 0; 
+      color: #666; 
+      border-bottom: 1px solid #eee; 
+      white-space: nowrap;
+      font-size: 0.8rem;
+      position: sticky;
+      top: 0;
+      background: white;
+      z-index: 1;
+    }
+    
+    .alert-table td { 
+      padding: 8px 0; 
+      border-bottom: 1px solid #f0f0f0; 
+      vertical-align: middle; 
+    }
+    
+    .alert-table tr { 
+      cursor: pointer; 
+      transition: background 0.2s; 
+    }
+    
+    .alert-table tr:hover { 
+      background: #f5f5ff; 
+    }
+    
+    .alert-table tr.selected { 
+      background: #e0ddff !important; 
+      font-weight: 600; 
+    }
+
+    .alert-table tr.search-match {
+      animation: highlightSearch 2s ease;
+    }
+
+    @keyframes highlightSearch {
+      0% { background: #FFF9C4; }
+      100% { background: inherit; }
+    }
+
+    .alert-id { 
+      font-family: 'Courier New', monospace; 
+      font-weight: 600; 
+      color: var(--primary); 
+      font-size: 0.8rem;
+    }
+
+    .tipo-cell { 
+      display: flex; 
+      align-items: center; 
+      gap: 6px; 
+    }
+
+    .status-btn {
+      padding: 4px 8px; 
+      border: none; 
+      border-radius: 20px; 
+      font-size: 0.7rem; 
+      font-weight: 600;
+      min-width: 80px; 
+      text-align: center;
+    }
+    
+    .status-recibida { background: #FFF3CD; color: #856404; }
+    .status-atendida { background: #D1ECF1; color: #0C5460; }
+    .status-finalizada { background: #D4EDDA; color: #155724; }
+
+    .map-controls { 
+      text-align: center; 
+      margin-bottom: 10px; 
+      flex-shrink: 0;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    
+    .map-controls button {
+      background: var(--primary); 
+      color: white; 
+      border: none; 
+      padding: 8px 15px; 
+      border-radius: 8px; 
+      font-weight: 600; 
+      cursor: pointer; 
+      box-shadow: 0 4px 10px rgba(108,92,231,0.3);
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s;
+    }
+    
+    .map-controls button:hover { 
+      background: #5a4fcf; 
+      transform: translateY(-2px);
+    }
+
+    .map-container { 
+      position: relative; 
+      flex: 1;
+      min-height: 450px;
+      border-radius: 12px; 
+      overflow: hidden; 
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1); 
+      margin-top: 5px;
+    }
+    
+    #map { 
+      width: 100%; 
+      height: 100%; 
+    }
+
+    .custom-div-icon {
+      border: none !important;
+      background: transparent !important;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+
+    .marker-pulse {
+      animation: pulse 2s infinite ease-in-out !important;
+    }
+
+    .marker-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .marker-icon {
+      position: relative;
+      z-index: 10;
+    }
+
+    .unit-info {
+      background: #f8f9ff;
+      border-left: 4px solid var(--primary);
+      padding: 8px;
+      border-radius: 6px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+    }
+
+    .unit-info strong {
+      color: var(--primary);
+    }
+
+    .unit-boton-cell {
+      min-width: 120px;
+    }
+
+    .unit-boton-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .unit-info-small {
+      font-size: 0.7rem;
+      color: #666;
+    }
+
+    .boton-id {
+      background: #e0ddff;
+      color: var(--primary);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+      font-weight: 600;
+      font-size: 0.7rem;
+      display: inline-block;
+    }
+
+    .estado-select {
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 0.7rem;
+      min-width: 100px;
+    }
+
+    /* RESALTADO DE BÚSQUEDA */
+    .highlight {
+      background-color: #FFF9C4;
+      padding: 1px 3px;
+      border-radius: 4px;
+      font-weight: 600;
+      color: var(--dark);
+    }
+
+    /* NOTIFICACIONES */
+    .notification {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: var(--primary);
+      color: white;
+      padding: 15px 25px;
+      border-radius: 10px;
+      box-shadow: 0 5px 20px rgba(108,92,231,0.3);
+      z-index: 1000;
+      animation: slideIn 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    @keyframes slideIn {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+    
+    @keyframes slideOut {
+      from {
+        transform: translateX(0);
+        opacity: 1;
+      }
+      to {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+    }
+
+    /* Scrollbar personalizado */
+    .main-content::-webkit-scrollbar {
+      width: 6px;
+    }
+    
+    .main-content::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+    
+    .main-content::-webkit-scrollbar-thumb {
+      background: var(--primary);
+      border-radius: 3px;
+    }
+    
+    .main-content::-webkit-scrollbar-thumb:hover {
+      background: #5a4fcf;
+    }
+
+    .sidebar-content::-webkit-scrollbar {
+      width: 4px;
+    }
+    
+    .sidebar-content::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+    }
+    
+    .sidebar-content::-webkit-scrollbar-thumb {
+      background: var(--primary);
+      border-radius: 2px;
+    }
+    
+    .sidebar-content::-webkit-scrollbar-thumb:hover {
+      background: #5a4fcf;
+    }
+
+    .alert-table::-webkit-scrollbar {
+      width: 5px;
+    }
+    
+    .alert-table::-webkit-scrollbar-track {
+      background: #f1f1f1;
+      border-radius: 3px;
+    }
+    
+    .alert-table::-webkit-scrollbar-thumb {
+      background: var(--primary);
+      border-radius: 3px;
+    }
+    
+    .alert-table::-webkit-scrollbar-thumb:hover {
+      background: #5a4fcf;
+    }
+
+    @media (max-width: 768px) {
+      .dashboard { 
+        flex-direction: column; 
+        height: auto;
+      }
+      
+      .sidebar-nav { 
+        width: 100%; 
+        height: auto;
+      }
+      
+      .sidebar-content {
+        padding: 15px;
+        overflow-y: visible;
+      }
+      
+      .logo {
+        margin-bottom: 20px;
+      }
+      
+      .main-content {
+        padding: 15px;
+        height: auto;
+      }
+      
+      .map-container { 
+        height: 400px; 
+        min-height: 400px;
+      }
+      
+      .alert-table {
+        overflow-x: auto;
+      }
+      
+      .alert-table table {
+        min-width: 800px;
+      }
+      
+      .search-box {
+        flex-direction: column;
+      }
+      
+      .search-btn, .clear-btn {
+        width: 100%;
+        justify-content: center;
+      }
+      
+      .map-controls {
+        flex-direction: column;
+      }
+      
+      .search-stats {
+        flex-direction: column;
+        gap: 5px;
+        align-items: flex-start;
+      }
+      
+      .stats-sidebar {
+        margin-top: 20px;
+      }
+      
+      .alert-table-container {
+        max-height: 250px;
+      }
+      
+      .alert-table:not(.collapsed) {
+        max-height: 180px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="header">PLATAFORMA DE ALERTAS - CHILPANCINGO</div>
+    <div class="dashboard">
+      <nav class="sidebar-nav">
+        <div class="sidebar-content">
+          <div class="logo">ALERTAS</div>
+          <ul class="nav-menu">
+            <li><a href="#" class="active"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+          </ul>
+          
+          <!-- PANEL DE ESTADÍSTICAS -->
+          <div class="stats-sidebar">
+            <div class="stats-title">
+              <i class="fas fa-chart-bar"></i> Estadísticas
+            </div>
+            
+            <div class="stats-grid">
+              <div class="stat-card total">
+                <div class="stat-value" id="total-alerts">0</div>
+                <div class="stat-label">Total de Alertas</div>
+                <div class="stat-percentage">100%</div>
+                <div class="stat-progress">
+                  <div class="stat-progress-bar progress-total" id="total-progress" style="width: 100%"></div>
+                </div>
+                <div class="stat-icon">
+                  <i class="fas fa-bell"></i>
+                </div>
+              </div>
+              
+              <div class="stat-card recibida">
+                <div class="stat-value" id="recibidas-count">0</div>
+                <div class="stat-label">Alertas Recibidas</div>
+                <div class="stat-percentage" id="recibidas-percent">0%</div>
+                <div class="stat-progress">
+                  <div class="stat-progress-bar progress-recibida" id="recibidas-progress" style="width: 0%"></div>
+                </div>
+                <div class="stat-icon">
+                  <i class="fas fa-hourglass-half"></i>
+                </div>
+              </div>
+              
+              <div class="stat-card atendida">
+                <div class="stat-value" id="atendidas-count">0</div>
+                <div class="stat-label">Alertas Atendidas</div>
+                <div class="stat-percentage" id="atendidas-percent">0%</div>
+                <div class="stat-progress">
+                  <div class="stat-progress-bar progress-atendida" id="atendidas-progress" style="width: 0%"></div>
+                </div>
+                <div class="stat-icon">
+                  <i class="fas fa-spinner"></i>
+                </div>
+              </div>
+              
+              <div class="stat-card finalizada">
+                <div class="stat-value" id="finalizadas-count">0</div>
+                <div class="stat-label">Alertas Finalizadas</div>
+                <div class="stat-percentage" id="finalizadas-percent">0%</div>
+                <div class="stat-progress">
+                  <div class="stat-progress-bar progress-finalizada" id="finalizadas-progress" style="width: 0%"></div>
+                </div>
+                <div class="stat-icon">
+                  <i class="fas fa-check-circle"></i>
+                </div>
+              </div>
+            </div>
+            
+            <div class="stats-summary">
+              <div class="summary-item">
+                <span class="summary-label">Última alerta:</span>
+                <span class="summary-value" id="last-alert-time">--:--</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">Hoy:</span>
+                <span class="summary-value" id="today-count">0</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">Botones activos:</span>
+                <span class="summary-value" id="active-buttons">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <main class="main-content">
+        <div class="dashboard-header">
+          <h2>Alertas en Tiempo Real</h2>
+        </div>
+
+        <!-- BARRA DE BÚSQUEDA -->
+        <div class="search-container">
+          <div class="search-header">
+            <div class="search-title">
+              <i class="fas fa-search"></i> Buscar Alertas
+            </div>
+          </div>
+          
+          <div class="search-box">
+            <input type="text" class="search-input" id="search-input" 
+                   placeholder="Buscar por ID, tipo, ubicación, botón o unidad...">
+            <button class="search-btn" id="search-btn">
+              <i class="fas fa-search"></i> Buscar
+            </button>
+            <button class="clear-btn" id="clear-btn">
+              <i class="fas fa-times"></i> Limpiar
+            </button>
+          </div>
+          
+          <div class="quick-filters">
+            <div class="filter-chip active" data-filter="all">
+              <i class="fas fa-list"></i> Todas
+            </div>
+            <div class="filter-chip" data-filter="recibida">
+              <i class="fas fa-hourglass-half"></i> Recibidas
+            </div>
+            <div class="filter-chip" data-filter="atendida">
+              <i class="fas fa-spinner"></i> Atendidas
+            </div>
+            <div class="filter-chip" data-filter="finalizada">
+              <i class="fas fa-check-circle"></i> Finalizadas
+            </div>
+          </div>
+          
+          <div class="search-stats">
+            <div class="search-results">
+              Mostrando <span class="search-highlight" id="results-count">0</span> de 
+              <span class="search-highlight" id="total-count">0</span> alertas
+            </div>
+            <div class="search-tips">
+              <small><i class="fas fa-lightbulb"></i> Busca por: ID, tipo, ubicación, botón ID o unidad</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla con botón de despliegue al lado - MÁS COMPACTA -->
+        <div class="alert-table-container">
+          <div class="table-header" id="table-toggle">
+            <div class="table-title">Lista de Alertas</div>
+            <button class="toggle-btn" id="toggle-icon">
+              <i class="fas fa-chevron-down"></i>
+            </button>
+          </div>
+
+          <div class="alert-table collapsed" id="alert-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Fecha</th>
+                  <th>Ubicación</th>
+                  <th>Tipo</th>
+                  <th>Unidad & Botón</th>
+                  <th>Estado</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="alerts-tbody">
+                <tr><td colspan="7" style="text-align:center; padding:15px; color:#999; font-size:0.8rem;">Cargando alertas...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="map-controls">
+          <button id="toggle-all-markers">
+            <i class="fas fa-map-marker-alt"></i> Ver Todas las Alertas
+          </button>
+        </div>
+
+        <div class="map-container">
+          <div id="map"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, onValue, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getFirestore, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDqfop-ABy2DLZG3WOrF4nbCN9kJylKL2o",
+      authDomain: "boton-de-emergencia-eda6d.firebaseapp.com",
+      databaseURL: "https://boton-de-emergencia-eda6d-default-rtdb.firebaseio.com",
+      projectId: "boton-de-emergencia-eda6d",
+      storageBucket: "boton-de-emergencia-eda6d.firebasestorage.app",
+      messagingSenderId: "137883441226",
+      appId: "1:137883441226:web:1950c9c024c675d726eeb3",
+      measurementId: "G-GGBWWZW5BD"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+    const firestoreDb = getFirestore(app);
+    const alertsRef = ref(db, 'alertas');
+
+    signInAnonymously(auth);
+
+    // Elementos del DOM
+    const tbody = document.getElementById('alerts-tbody');
+    const toggleBtn = document.getElementById('toggle-all-markers');
+    const tableToggle = document.getElementById('table-toggle');
+    const alertTable = document.getElementById('alert-table');
+    const toggleIcon = document.getElementById('toggle-icon').querySelector('i');
+    const searchInput = document.getElementById('search-input');
+    const searchBtn = document.getElementById('search-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const filterChips = document.querySelectorAll('.filter-chip');
+    const resultsCountEl = document.getElementById('results-count');
+    const totalCountEl = document.getElementById('total-count');
+    
+    // Elementos de estadísticas
+    const totalAlertsEl = document.getElementById('total-alerts');
+    const recibidasCountEl = document.getElementById('recibidas-count');
+    const atendidasCountEl = document.getElementById('atendidas-count');
+    const finalizadasCountEl = document.getElementById('finalizadas-count');
+    const recibidasPercentEl = document.getElementById('recibidas-percent');
+    const atendidasPercentEl = document.getElementById('atendidas-percent');
+    const finalizadasPercentEl = document.getElementById('finalizadas-percent');
+    const recibidasProgressEl = document.getElementById('recibidas-progress');
+    const atendidasProgressEl = document.getElementById('atendidas-progress');
+    const finalizadasProgressEl = document.getElementById('finalizadas-progress');
+    const lastAlertTimeEl = document.getElementById('last-alert-time');
+    const todayCountEl = document.getElementById('today-count');
+    const activeButtonsEl = document.getElementById('active-buttons');
+
+    // Inicializar mapa
+    let map = L.map('map').setView([17.5518, -99.4972], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Variables globales
+    let unidadesCache = {};
+    let currentMarker = null;
+    let allMarkers = [];
+    let showAll = false;
+    let alertasArray = [];
+    let filteredAlerts = [];
+    let currentFilter = 'all';
+    let currentSearch = '';
+    
+    // Estadísticas
+    let stats = {
+      total: 0,
+      recibidas: 0,
+      atendidas: 0,
+      finalizadas: 0,
+      today: 0,
+      activeButtons: new Set(),
+      lastAlert: null
+    };
+
+    // Configuración de eventos
+    tableToggle.addEventListener('click', () => {
+      alertTable.classList.toggle('collapsed');
+      if (alertTable.classList.contains('collapsed')) {
+        toggleIcon.classList.replace('fa-chevron-up', 'fa-chevron-down');
+      } else {
+        toggleIcon.classList.replace('fa-chevron-down', 'fa-chevron-up');
+      }
+    });
+
+    // Eventos de búsqueda
+    searchBtn.addEventListener('click', performSearch);
+    clearBtn.addEventListener('click', clearSearch);
+    
+    searchInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') performSearch();
+    });
+    
+    // Búsqueda en tiempo real mientras se escribe
+    let searchTimeout;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => {
+        if (searchInput.value.trim().length >= 2) {
+          performSearch();
+        }
+      }, 300);
+    });
+
+    // Filtros por estado
+    filterChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        filterChips.forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        currentFilter = chip.dataset.filter;
+        renderAlertas();
+      });
+    });
+
+    // Botón de mostrar todas las alertas en mapa
+    toggleBtn.addEventListener('click', async () => {
+      showAll = !showAll;
+      toggleBtn.innerHTML = showAll 
+        ? '<i class="fas fa-map-marker-alt"></i> Volver a Vista Individual' 
+        : '<i class="fas fa-map-marker-alt"></i> Ver Todas las Alertas';
+
+      if (showAll) {
+        await showAllOnMap();
+      } else if (filteredAlerts.length > 0) {
+        await showAlertOnMap(filteredAlerts[0], tbody.querySelector('tr.selected'));
+      }
+    });
+
+    // Funciones de utilidad
+    async function obtenerInformacionUnidad(botonId) {
+      if (unidadesCache[botonId]) {
+        return unidadesCache[botonId];
+      }
+
+      try {
+        const unidadesRef = collection(firestoreDb, 'unidades');
+        const q = query(unidadesRef, where('botonAsignado', '==', botonId));
+        const querySnapshot = await getDocs(q);
+
+        if (!querySnapshot.empty) {
+          const unidadDoc = querySnapshot.docs[0];
+          const unidadData = unidadDoc.data();
+          
+          unidadesCache[botonId] = {
+            placa: unidadData.placa,
+            numeroEconomico: unidadData.numeroEconomico,
+            ruta: unidadData.ruta,
+            botonAsignado: unidadData.botonAsignado
+          };
+
+          return unidadesCache[botonId];
+        } else {
+          const botonesRef = collection(firestoreDb, 'botones');
+          const botonDoc = await getDocs(query(botonesRef, where('id', '==', botonId)));
+          
+          if (!botonDoc.empty) {
+            const botonData = botonDoc.docs[0].data();
+            
+            if (botonData.asignado && botonData.unidadAsignada) {
+              unidadesCache[botonId] = {
+                placa: botonData.unidadAsignada.placa || 'No disponible',
+                numeroEconomico: botonData.unidadAsignada.numeroEconomico || 'No disponible',
+                ruta: botonData.unidadAsignada.ruta || 'No disponible',
+                botonAsignado: botonId
+              };
+              return unidadesCache[botonId];
+            }
+          }
+          
+          return null;
+        }
+      } catch (error) {
+        console.error('Error al obtener información de unidad:', error);
+        return null;
+      }
+    }
+
+    function getIconInfo(tipo) {
+      let iconClass, color;
+      
+      if (!tipo) {
+        return { iconClass: 'fa-exclamation-circle', color: '#6C5CE7' };
+      }
+      
+      const upper = tipo.toUpperCase();
+      
+      if (upper.includes('MÉDICA') || upper.includes('MEDICA')) {
+        iconClass = 'fa-heart-pulse';
+        color = '#E84343';
+      } else if (upper.includes('ACCIDENTE')) {
+        iconClass = 'fa-car-burst';
+        color = '#FDCB6E';
+      } else if (upper.includes('ASALTO') || upper.includes('PELIGRO')) {
+        iconClass = 'fa-person-rifle';
+        color = '#2D3436';
+      } else if (upper.includes('MECÁNICA') || upper.includes('FALLA') || upper.includes('MECANICA')) {
+        iconClass = 'fa-wrench';
+        color = '#74B9FF';
+      } else if (upper.includes('INCENDIO')) {
+        iconClass = 'fa-fire';
+        color = '#FF6B35';
+      } else {
+        iconClass = 'fa-exclamation-circle';
+        color = '#6C5CE7';
+      }
+      
+      return { iconClass, color };
+    }
+
+    function createMarkerIcon(tipo, size = 60) {
+      const { iconClass, color } = getIconInfo(tipo);
+      
+      const html = `<div class="marker-content" style="
+        position: relative;
+        transform: translateY(-50%);
+      ">
+        <div class="marker-icon" style="
+          background: ${color};
+          width: ${size}px;
+          height: ${size}px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: white;
+          font-size: ${size * 0.5}px;
+          border: 3px solid white;
+          box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+          z-index: 10;
+        "><i class="fas ${iconClass}"></i></div>
+      </div>`;
+      
+      return L.divIcon({
+        html: html,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        popupAnchor: [0, -size],
+        className: 'custom-div-icon'
+      });
+    }
+
+    function createTableIcon(tipo, size = 30) {
+      const { iconClass, color } = getIconInfo(tipo);
+      
+      const html = `<div style="
+        background: ${color};
+        width: ${size}px;
+        height: ${size}px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: ${size * 0.5}px;
+      "><i class="fas ${iconClass}"></i></div>`;
+      
+      return html;
+    }
+
+    function formatFecha(timestamp) {
+      if (!timestamp) return 'Sin fecha';
+      const date = new Date(timestamp);
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = date.toLocaleString('es-ES', { month: 'short' });
+      const year = date.getFullYear();
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      return `${day} ${month} ${year}, ${hours}:${minutes}`;
+    }
+    
+    function formatTime(timestamp) {
+      if (!timestamp) return '--:--';
+      const date = new Date(timestamp);
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      return `${hours}:${minutes}`;
+    }
+
+    function getEstadoTexto(estado) {
+      switch(estado) {
+        case 'recibida': return 'Recibida';
+        case 'atendida': return 'Atendida';
+        case 'finalizada': return 'Finalizada';
+        default: return 'Recibida';
+      }
+    }
+
+    function getClaseEstado(estado) {
+      switch(estado) {
+        case 'recibida': return 'status-recibida';
+        case 'atendida': return 'status-atendida';
+        case 'finalizada': return 'status-finalizada';
+        default: return 'status-recibida';
+      }
+    }
+
+    function clearMarkers() {
+      if (currentMarker) map.removeLayer(currentMarker);
+      allMarkers.forEach(m => map.removeLayer(m));
+      allMarkers = [];
+      currentMarker = null;
+    }
+
+    async function showAlertOnMap(alerta, highlightRow = null) {
+      clearMarkers();
+
+      if (alerta && alerta.lat && alerta.lon) {
+        const icon = createMarkerIcon(alerta.tipo, 60);
+        
+        const lat = parseFloat(alerta.lat);
+        const lon = parseFloat(alerta.lon);
+        
+        currentMarker = L.marker([lat, lon], { icon }).addTo(map);
+
+        const mapsUrl = alerta.maps || `https://www.google.com/maps?q=${lat},${lon}`;
+        
+        let unidadInfoHtml = '<p><strong>Unidad:</strong> No asignada</p>';
+        let botonInfoHtml = `<p><strong>Botón ID:</strong> <span class="boton-id">${alerta.botonId || 'No identificado'}</span></p>`;
+        
+        if (alerta.botonId) {
+          const unidadInfo = await obtenerInformacionUnidad(alerta.botonId);
+          if (unidadInfo) {
+            unidadInfoHtml = `
+              <div class="unit-info">
+                <p><strong>Unidad Asignada:</strong></p>
+                <p><strong>Placa:</strong> ${unidadInfo.placa}</p>
+                <p><strong>N° Económico:</strong> ${unidadInfo.numeroEconomico}</p>
+                <p><strong>Ruta:</strong> ${unidadInfo.ruta}</p>
+                <p><strong>Botón Asignado:</strong> <span class="boton-id">${unidadInfo.botonAsignado}</span></p>
+              </div>
+            `;
+          } else {
+            unidadInfoHtml = `
+              <div class="unit-info">
+                <p><strong>Botón ID:</strong> <span class="boton-id">${alerta.botonId}</span></p>
+                <p><strong>Unidad:</strong> No asignada a ninguna unidad</p>
+              </div>
+            `;
+          }
+        }
+
+        currentMarker.bindPopup(`
+          <div style="text-align:center; font-family: Poppins, sans-serif; min-width:220px; max-width:350px; padding:10px;">
+            <b style="font-size:1.2rem; text-transform: uppercase; color:${getIconInfo(alerta.tipo).color}">${alerta.tipo || 'Alerta General'}</b><br>
+            <span style="color:#666; font-size:0.9rem;">${formatFecha(alerta.fecha)}</span><br>
+            <div style="margin:8px 0; padding:8px; background:#f8f9fa; border-radius:8px;">
+              <strong>Estado:</strong> <span style="color:${getIconInfo(alerta.tipo).color}; font-weight:600;">${getEstadoTexto(alerta.estado || 'recibida')}</span>
+            </div>
+            ${unidadInfoHtml}
+            <a href="${mapsUrl}" target="_blank" style="
+              background:var(--primary); 
+              color:white; 
+              padding:10px 20px; 
+              border-radius:8px; 
+              text-decoration:none; 
+              font-weight:600;
+              display:inline-block;
+              margin-top:10px;
+            ">
+              <i class="fas fa-map-marker-alt"></i> Abrir en Google Maps
+            </a>
+          </div>
+        `).openPopup();
+
+        const el = currentMarker.getElement();
+        if (el && (alerta.estado || 'recibida') !== 'finalizada') {
+          const iconElement = el.querySelector('.marker-icon');
+          if (iconElement) {
+            iconElement.classList.add('marker-pulse');
+          }
+        }
+
+        map.setView([lat, lon], 16);
+
+        document.querySelectorAll('#alerts-tbody tr').forEach(tr => tr.classList.remove('selected'));
+        if (highlightRow) highlightRow.classList.add('selected');
+      }
+    }
+
+    async function showAllOnMap() {
+      clearMarkers();
+      
+      for (const alerta of filteredAlerts) {
+        if (alerta.lat && alerta.lon) {
+          const icon = createMarkerIcon(alerta.tipo, 40);
+          const lat = parseFloat(alerta.lat);
+          const lon = parseFloat(alerta.lon);
+          
+          let unidadText = 'No asignada';
+          let botonText = alerta.botonId || 'Sin botón';
+          
+          if (alerta.botonId) {
+            const unidadInfo = await obtenerInformacionUnidad(alerta.botonId);
+            if (unidadInfo) {
+              unidadText = `${unidadInfo.placa} (${unidadInfo.numeroEconomico})`;
+              botonText = unidadInfo.botonAsignado;
+            }
+          }
+          
+          const marker = L.marker([lat, lon], { icon }).addTo(map)
+            .bindPopup(`
+              <div style="text-align:center; min-width:180px;">
+                <b style="color:${getIconInfo(alerta.tipo).color}">${alerta.tipo || 'Alerta General'}</b><br>
+                <span style="font-size:0.8rem;">${formatFecha(alerta.fecha)}</span><br>
+                <strong>Estado:</strong> ${getEstadoTexto(alerta.estado || 'recibida')}<br>
+                <strong>Botón:</strong> <span style="font-family: 'Courier New', monospace; font-weight:600; color:#6C5CE7;">${botonText}</span><br>
+                <strong>Unidad:</strong> ${unidadText}
+              </div>
+            `);
+          allMarkers.push(marker);
+        }
+      }
+
+      if (allMarkers.length > 0) {
+        const group = new L.featureGroup(allMarkers);
+        map.fitBounds(group.getBounds().pad(0.3));
+      }
+    }
+
+    // Funciones de búsqueda
+    function performSearch() {
+      currentSearch = searchInput.value.toLowerCase().trim();
+      renderAlertas();
+      updateSearchStats();
+      
+      // Mostrar la primera alerta de los resultados en el mapa
+      if (currentSearch && filteredAlerts.length > 0) {
+        showAlertOnMap(filteredAlerts[0], tbody.querySelector('tr'));
+      }
+    }
+
+    function clearSearch() {
+      searchInput.value = '';
+      currentSearch = '';
+      renderAlertas();
+      updateSearchStats();
+      
+      if (filteredAlerts.length > 0 && !showAll) {
+        showAlertOnMap(filteredAlerts[0], tbody.querySelector('tr.selected'));
+      }
+    }
+
+    function updateSearchStats() {
+      resultsCountEl.textContent = filteredAlerts.length;
+      totalCountEl.textContent = alertasArray.length;
+    }
+    
+    // Función para actualizar estadísticas
+    function updateStats() {
+      // Calcular estadísticas
+      stats.total = alertasArray.length;
+      stats.recibidas = alertasArray.filter(a => a.estado === 'recibida').length;
+      stats.atendidas = alertasArray.filter(a => a.estado === 'atendida').length;
+      stats.finalizadas = alertasArray.filter(a => a.estado === 'finalizada').length;
+      
+      // Calcular porcentajes
+      const recibidasPercent = stats.total > 0 ? Math.round((stats.recibidas / stats.total) * 100) : 0;
+      const atendidasPercent = stats.total > 0 ? Math.round((stats.atendidas / stats.total) * 100) : 0;
+      const finalizadasPercent = stats.total > 0 ? Math.round((stats.finalizadas / stats.total) * 100) : 0;
+      
+      // Actualizar elementos del DOM
+      totalAlertsEl.textContent = stats.total;
+      recibidasCountEl.textContent = stats.recibidas;
+      atendidasCountEl.textContent = stats.atendidas;
+      finalizadasCountEl.textContent = stats.finalizadas;
+      
+      recibidasPercentEl.textContent = `${recibidasPercent}%`;
+      atendidasPercentEl.textContent = `${atendidasPercent}%`;
+      finalizadasPercentEl.textContent = `${finalizadasPercent}%`;
+      
+      recibidasProgressEl.style.width = `${recibidasPercent}%`;
+      atendidasProgressEl.style.width = `${atendidasPercent}%`;
+      finalizadasProgressEl.style.width = `${finalizadasPercent}%`;
+      
+      // Calcular alertas de hoy
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      stats.today = alertasArray.filter(a => {
+        const alertDate = new Date(a.fecha);
+        return alertDate >= today;
+      }).length;
+      todayCountEl.textContent = stats.today;
+      
+      // Obtener último timestamp
+      if (alertasArray.length > 0) {
+        const lastAlert = alertasArray.reduce((latest, current) => {
+          return (current.fecha > latest.fecha) ? current : latest;
+        });
+        stats.lastAlert = lastAlert.fecha;
+        lastAlertTimeEl.textContent = formatTime(stats.lastAlert);
+      } else {
+        lastAlertTimeEl.textContent = '--:--';
+      }
+      
+      // Contar botones activos (únicos)
+      stats.activeButtons = new Set();
+      alertasArray.forEach(alert => {
+        if (alert.botonId) {
+          stats.activeButtons.add(alert.botonId);
+        }
+      });
+      activeButtonsEl.textContent = stats.activeButtons.size;
+    }
+
+    function highlightText(text, searchTerm) {
+      if (!searchTerm || !text) return text;
+      
+      const regex = new RegExp(`(${searchTerm})`, 'gi');
+      return text.replace(regex, '<span class="highlight">$1</span>');
+    }
+
+    async function renderAlertas() {
+      // Filtrar alertas
+      filteredAlerts = alertasArray;
+      
+      // Aplicar filtro de estado
+      if (currentFilter !== 'all') {
+        filteredAlerts = filteredAlerts.filter(alert => alert.estado === currentFilter);
+      }
+      
+      // Aplicar búsqueda
+      if (currentSearch) {
+        filteredAlerts = filteredAlerts.filter(alert => {
+          const searchStr = `
+            ${alert.tipo || ''}
+            ${alert.botonId || ''}
+            ${alert.lat || ''}
+            ${alert.lon || ''}
+          `.toLowerCase();
+          
+          return searchStr.includes(currentSearch);
+        });
+      }
+      
+      // Actualizar estadísticas
+      updateStats();
+      
+      // Actualizar estadísticas de búsqueda
+      updateSearchStats();
+      
+      if (filteredAlerts.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:15px; color:#999; font-size:0.8rem;">' + 
+          (currentSearch ? `No se encontraron alertas para "${currentSearch}"` : 'No hay alertas con los filtros seleccionados') + 
+          '</td></tr>';
+        clearMarkers();
+        return;
+      }
+
+      tbody.innerHTML = '';
+      
+      for (const alerta of filteredAlerts) {
+        const tr = document.createElement('tr');
+        tr.dataset.key = alerta.key;
+
+        const index = filteredAlerts.indexOf(alerta);
+        const id = `ALT-${String(index + 1).padStart(3, '0')}`;
+        const estado = alerta.estado || 'recibida';
+        const iconHtml = createTableIcon(alerta.tipo, 30);
+
+        // Resaltar texto si hay búsqueda
+        const tipoText = currentSearch ? highlightText(alerta.tipo || 'Desconocido', currentSearch) : (alerta.tipo || 'Desconocido');
+        const botonIdText = currentSearch ? highlightText(alerta.botonId || 'Sin botón', currentSearch) : (alerta.botonId || 'Sin botón');
+        
+        const ubicacionLink = alerta.maps 
+          ? `<a href="${alerta.maps}" target="_blank" style="color:#6C5CE7; text-decoration:underline; font-size:0.8rem;">Ver en mapa</a>` 
+          : (alerta.lat && alerta.lon 
+            ? `<a href="https://www.google.com/maps?q=${alerta.lat},${alerta.lon}" target="_blank" style="color:#6C5CE7; text-decoration:underline; font-size:0.8rem;">Ver en mapa</a>`
+            : 'Sin ubicación');
+
+        let unidadBotonHtml = `
+          <div class="unit-boton-info">
+            <div class="unit-info-small">
+              <strong>Botón:</strong> <span class="boton-id">${botonIdText}</span>
+            </div>
+            <div class="unit-info-small">
+              <strong>Unidad:</strong> No asignada
+            </div>
+          </div>
+        `;
+        
+        if (alerta.botonId) {
+          const unidadInfo = await obtenerInformacionUnidad(alerta.botonId);
+          if (unidadInfo) {
+            const placaText = currentSearch ? highlightText(unidadInfo.placa, currentSearch) : unidadInfo.placa;
+            const numeroEconomicoText = currentSearch ? highlightText(unidadInfo.numeroEconomico, currentSearch) : unidadInfo.numeroEconomico;
+            const rutaText = currentSearch ? highlightText(unidadInfo.ruta, currentSearch) : unidadInfo.ruta;
+            const botonAsignadoText = currentSearch ? highlightText(unidadInfo.botonAsignado, currentSearch) : unidadInfo.botonAsignado;
+            
+            unidadBotonHtml = `
+              <div class="unit-boton-info">
+                <div class="unit-info-small">
+                  <strong>Botón:</strong> <span class="boton-id">${botonAsignadoText}</span>
+                </div>
+                <div class="unit-info-small">
+                  <strong>Placa:</strong> ${placaText}
+                </div>
+                <div class="unit-info-small">
+                  <strong>N° Económico:</strong> ${numeroEconomicoText}
+                </div>
+                <div class="unit-info-small">
+                  <strong>Ruta:</strong> ${rutaText}
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        tr.innerHTML = `
+          <td><span class="alert-id">${id}</span></td>
+          <td style="font-size:0.8rem;">${formatFecha(alerta.fecha)}</td>
+          <td>${ubicacionLink}</td>
+          <td class="tipo-cell">
+            ${iconHtml}
+            <span style="font-size:0.8rem;">${tipoText}</span>
+          </td>
+          <td class="unit-boton-cell">${unidadBotonHtml}</td>
+          <td><span class="status-btn ${getClaseEstado(estado)}">${getEstadoTexto(estado)}</span></td>
+          <td>
+            <select class="estado-select" style="padding:4px 6px; border-radius:6px; border:1px solid #ccc; cursor:pointer; font-size:0.8rem;">
+              <option value="recibida" ${estado === 'recibida' ? 'selected' : ''}>Recibida</option>
+              <option value="atendida" ${estado === 'atendida' ? 'selected' : ''}>Atendida</option>
+              <option value="finalizada" ${estado === 'finalizada' ? 'selected' : ''}>Finalizada</option>
+            </select>
+          </td>
+        `;
+
+        tr.addEventListener('click', async (e) => {
+          if (e.target.tagName === 'SELECT') return;
+          showAll = false;
+          toggleBtn.innerHTML = '<i class="fas fa-map-marker-alt"></i> Ver Todas las Alertas';
+          await showAlertOnMap(alerta, tr);
+          
+          // Animación de resaltado
+          tr.classList.add('search-match');
+          setTimeout(() => tr.classList.remove('search-match'), 2000);
+        });
+
+        tbody.appendChild(tr);
+
+        tr.querySelector('.estado-select').addEventListener('change', (e) => {
+          const nuevoEstado = e.target.value;
+          update(ref(db, 'alertas/' + alerta.key), { estado: nuevoEstado })
+            .then(async () => {
+              showNotification(`Estado de ${id} actualizado a: ${getEstadoTexto(nuevoEstado)}`);
+              if (document.querySelector('#alerts-tbody tr.selected') === tr) {
+                await showAlertOnMap(alerta, tr);
+              }
+            })
+            .catch(error => {
+              console.error('Error al actualizar estado:', error);
+              showNotification('Error al actualizar el estado', 'error');
+            });
+        });
+      }
+
+      if (!showAll && filteredAlerts.length > 0) {
+        const selectedRow = tbody.querySelector('tr.selected');
+        if (selectedRow) {
+          const key = selectedRow.dataset.key;
+          const alerta = filteredAlerts.find(a => a.key === key);
+          if (alerta) {
+            await showAlertOnMap(alerta, selectedRow);
+          }
+        } else {
+          await showAlertOnMap(filteredAlerts[0], tbody.querySelector('tr'));
+        }
+      }
+    }
+
+    // Función para mostrar notificaciones
+    function showNotification(message, type = 'success') {
+      const notification = document.createElement('div');
+      notification.className = 'notification';
+      notification.style.background = type === 'error' ? 'var(--danger)' : 
+                                    type === 'warning' ? 'var(--warning)' : 
+                                    type === 'info' ? 'var(--info)' : 
+                                    'var(--primary)';
+      
+      notification.innerHTML = `
+        <i class="fas fa-${type === 'error' ? 'exclamation-triangle' : 
+                          type === 'warning' ? 'exclamation-circle' :
+                          type === 'info' ? 'info-circle' :
+                          'check-circle'}"></i>
+        <span>${message}</span>
+      `;
+      
+      document.body.appendChild(notification);
+      
+      setTimeout(() => {
+        notification.style.animation = 'slideOut 0.3s ease';
+        setTimeout(() => notification.remove(), 300);
+      }, 3000);
+    }
+
+    // Escuchar cambios en Firebase
+    onValue(alertsRef, (snapshot) => {
+      const data = snapshot.val();
+      if (!data) {
+        alertasArray = [];
+        renderAlertas();
+        return;
+      }
+
+      alertasArray = Object.entries(data)
+        .map(([key, val]) => ({ key, ...val }))
+        .sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
+
+      renderAlertas();
+    });
+
+    // Inicializar controles del mapa
+    L.control.layers({}, {}, { position: 'topright' }).addTo(map);
+    
+    // Expandir la tabla por defecto
+    alertTable.classList.remove('collapsed');
+    toggleIcon.classList.replace('fa-chevron-down', 'fa-chevron-up');
+  </script>
+</body>
+</html>
